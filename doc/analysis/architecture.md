@@ -4,6 +4,8 @@
 
 This review measures the codebase against the priorities stated in `CLAUDE.md` / phase 4: **layer separation**, **open-closed / extension points**, **consistency of project and module structure**, plus best-practice violations encountered along the way. Aspects not yet addressed by the project (observability, scalability, …) are only sketched at the end.
 
+The resulting target design is codified as a binding rule in `.claude/rules/architecture.md`; that rule references the finding IDs below as counter-examples.
+
 Findings were collected by four parallel focused reviews (HDS; SDS + commons + wiki + ui + dev-auth; frontend; build/infra/security/ops) and consolidated here; overlaps were merged. All findings were derived from reading the code; the high-severity ones were additionally spot-checked. Items marked *(verify)* rely on external facts (versions/support dates) that should be double-checked.
 
 **Legend**
