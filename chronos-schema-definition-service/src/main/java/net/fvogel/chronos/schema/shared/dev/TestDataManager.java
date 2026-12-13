@@ -1,7 +1,7 @@
 package net.fvogel.chronos.schema.shared.dev;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import net.fvogel.chronos.schema.domain.schema.persistence.model.relation.RelationPO;
 import net.fvogel.chronos.schema.domain.schema.persistence.model.type.TypePO;
 import net.fvogel.chronos.schema.domain.schema.service.SchemaService;

@@ -1,9 +1,8 @@
 package net.fvogel.chronos.data.testutils;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import net.fvogel.chronos.commons.model.schema.SchemaResponse;
 
-import java.io.IOException;
 import java.io.InputStream;
 
 public class MockResponseLoader {
@@ -21,11 +20,7 @@ public class MockResponseLoader {
             throw new IllegalStateException("Resource not found");
         }
 
-        try {
-            return mapper.readValue(is, SchemaResponse.class);
-        } catch (IOException e) {
-            throw new RuntimeException("Error while reading file " + filePath, e);
-        }
+        return mapper.readValue(is, SchemaResponse.class);
     }
 
 }

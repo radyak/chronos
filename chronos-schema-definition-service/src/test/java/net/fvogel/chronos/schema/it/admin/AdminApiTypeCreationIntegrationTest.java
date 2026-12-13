@@ -1,6 +1,6 @@
 package net.fvogel.chronos.schema.it.admin;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import net.fvogel.chronos.schema.domain.schema.persistence.model.type.TypePO;
 import net.fvogel.chronos.schema.domain.schema.persistence.repository.TypePORepository;
 import net.fvogel.chronos.schema.testutils.BaseIntegrationTest;

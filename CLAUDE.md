@@ -57,7 +57,7 @@ Angular 21 (NgModule-based root, standalone components elsewhere), Bootstrap 5 +
 
 ## Commands
 
-Backend (Java 17, Maven, run from repo root unless stated):
+Backend (Java 25, Spring Boot 4, Maven, run from repo root unless stated):
 
 ```bash
 mvn clean install                    # build all modules

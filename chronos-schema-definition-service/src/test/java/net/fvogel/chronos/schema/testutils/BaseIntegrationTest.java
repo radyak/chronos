@@ -1,6 +1,6 @@
 package net.fvogel.chronos.schema.testutils;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import net.fvogel.chronos.commons.security.TestJwtGenerator;
 import net.fvogel.chronos.schema.domain.schema.persistence.model.type.TypePO;
 import net.fvogel.chronos.schema.domain.schema.persistence.repository.TypePORepository;
@@ -21,7 +21,7 @@ import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.springframework.web.context.WebApplicationContext;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 import java.io.IOException;
 import java.util.Set;
@@ -44,7 +44,7 @@ public abstract class BaseIntegrationTest {
     private static final String POSTGRES_IMAGE = "postgres:18.1-alpine3.23";
 
     @ServiceConnection
-    static final PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>(POSTGRES_IMAGE);
+    static final PostgreSQLContainer postgres = new PostgreSQLContainer(POSTGRES_IMAGE);
 
     static {
         postgres.start();

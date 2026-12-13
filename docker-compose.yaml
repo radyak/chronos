@@ -14,7 +14,7 @@ services:
       - schema
 
   data:
-    image: maven:3.9.6-eclipse-temurin-17-alpine
+    image: maven:3.9-eclipse-temurin-25-alpine
     container_name: data
     working_dir: /app/chronos-historical-data-service
     command: mvn spring-boot:run -PinContainer -Dmaven.test.skip=true
@@ -49,7 +49,7 @@ services:
     #      - "./dev/containerdata/chronos-neo4j-data:/data"
 
   schema:
-    image: maven:3.9.6-eclipse-temurin-17-alpine
+    image: maven:3.9-eclipse-temurin-25-alpine
     container_name: schema
     working_dir: /app/chronos-schema-definition-service
     command: mvn spring-boot:run -PinContainer -Dmaven.test.skip=true
@@ -88,7 +88,7 @@ services:
     #      - ./certs:/var/lib/postgresql/certs
 
   wiki:
-    image: maven:3.9.6-eclipse-temurin-17-alpine
+    image: maven:3.9-eclipse-temurin-25-alpine
     container_name: wiki
     working_dir: /app/chronos-wiki-service
     command: mvn spring-boot:run -PinContainer -Dmaven.test.skip=true
@@ -106,7 +106,7 @@ services:
       APP_OAUTH_ADMIN_ROLE: chronos_client_admin
 
   ui-backend:
-    image: maven:3.9.6-eclipse-temurin-17-alpine
+    image: maven:3.9-eclipse-temurin-25-alpine
     container_name: ui-backend
     working_dir: /app/chronos-ui-service
     command: mvn spring-boot:run -PinContainer

@@ -12,7 +12,7 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.7</version>
+        <version>4.2.0</version>
         <relativePath/> <!-- lookup parent from repository -->
     </parent>
 
@@ -28,11 +28,9 @@
     </modules>
 
     <properties>
-        <java.version>17</java.version>
-        <springdoc.version>2.8.17</springdoc.version>
-        <jacoco.version>0.8.14</jacoco.version>
-        <!-- 1.21.3 (Boot 3.5 default) is rejected by Docker 29, e.g. on GitHub runners; drop with Boot 4 -->
-        <testcontainers.version>1.21.4</testcontainers.version>
+        <java.version>25</java.version>
+        <springdoc.version>3.3.0</springdoc.version>
+        <jacoco.version>0.8.16</jacoco.version>
     </properties>
 
     <dependencyManagement>
@@ -53,6 +51,25 @@
     <build>
         <pluginManagement>
             <plugins>
+                <!-- Since JDK 23, javac no longer discovers annotation processors on the classpath -->
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-compiler-plugin</artifactId>
+                    <configuration>
+                        <annotationProcessorPaths>
+                            <path>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                                <version>${lombok.version}</version>
+                            </path>
+                            <path>
+                                <groupId>org.springframework.boot</groupId>
+                                <artifactId>spring-boot-configuration-processor</artifactId>
+                                <version>${spring-boot.version}</version>
+                            </path>
+                        </annotationProcessorPaths>
+                    </configuration>
+                </plugin>
                 <!-- Services declare this plugin; commons stays a plain library jar -->
                 <plugin>
                     <groupId>org.springframework.boot</groupId>

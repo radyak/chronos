@@ -1,6 +1,6 @@
 package net.fvogel.chronos.schema.it.admin;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import net.fvogel.chronos.commons.model.schema.AttributeType;
 import net.fvogel.chronos.schema.domain.schema.persistence.model.relation.RelationPO;

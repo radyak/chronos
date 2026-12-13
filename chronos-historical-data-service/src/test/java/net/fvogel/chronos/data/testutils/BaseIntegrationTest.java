@@ -1,6 +1,6 @@
 package net.fvogel.chronos.data.testutils;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import net.fvogel.chronos.commons.security.TestJwtGenerator;
 import net.fvogel.chronos.data.client.SchemaClient;
 import net.fvogel.chronos.data.service.DataService;
@@ -17,7 +17,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.context.WebApplicationContext;
-import org.testcontainers.containers.Neo4jContainer;
+import org.testcontainers.neo4j.Neo4jContainer;
 
 import java.util.Set;
 
@@ -40,7 +40,7 @@ public abstract class BaseIntegrationTest {
     private static final String NEO4J_IMAGE = "neo4j:5.26.14-community-bullseye";
 
     @ServiceConnection
-    static final Neo4jContainer<?> neo4j = new Neo4jContainer<>(NEO4J_IMAGE);
+    static final Neo4jContainer neo4j = new Neo4jContainer(NEO4J_IMAGE);
 
     static {
         neo4j.start();

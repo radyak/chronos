@@ -1,7 +1,7 @@
 package net.fvogel.chronos.schema.domain.schema.business;
 
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import lombok.Getter;
 import net.fvogel.chronos.commons.model.schema.Attribute;
 import net.fvogel.chronos.schema.config.dev.TestDataImportConfig;

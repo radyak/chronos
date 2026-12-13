@@ -42,9 +42,9 @@ Recorded as ADRs in [`doc/adr/`](../adr) ([DOC-3]).
   GitHub runners rejects 1.21.3. Starters that commons already brings stay
   declared in the services on purpose: [X-3] will make commons dependency-light.
 - [x] [B-2] springdoc 2.8.17, managed in the root only; `/v3/api-docs` smoke IT per service (2.2.0 returned 500).
-- [ ] [B-1] [B-2] [B-5] Spring Boot 4 and Java 25 (ADR 0005): Jackson 3, Boot-4 lines of springdoc and Testcontainers (drop the
-  `testcontainers.version` pin),
-  `java.version` once in the root, Dockerfiles and CI.
+- [x] [B-1] [B-2] [B-5] Spring Boot 4.2 and Java 25 (ADR 0005): Jackson 3, springdoc 3.3, Testcontainers 2 (pin
+  dropped), Boot 4 starters, annotation processors declared in the root; Dockerfiles, compose dev images and CI on
+  Java 25. Details in the ADR's implementation notes.
 
 ## 2. Quick fixes
 
