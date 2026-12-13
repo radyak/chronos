@@ -111,7 +111,7 @@ API docs per service: `/v3/api-docs`, `/swagger-ui/index.html`. Ready-made reque
 - Branches `feature/GH-<issue>_Short-description`; commits `type(GH-<issue>): Message` (`feat`, `fix`, `doc`, `chore`; `No-Issue` when there is none). Work is issue-driven with PRs into `main`.
 - **Architecture & code design rules are binding: `.claude/rules/architecture.md`** (KISS/readability first, layering, extension points, frontend structure, checklist).
 - Java packages under `net.fvogel.chronos.<service>`; Lombok `@Data` on models (not on JPA entities); field `@Autowired` is legacy — new and touched classes use constructor injection. SDS uses a `domain/<aggregate>/{business,persistence,rest,service}` layout with `*PO` persistence entities — that is the cleaner reference layout; HDS still uses a flatter `model/service/rest/persistence` split.
-- Document non-obvious decisions in `doc/` (`doc/issues.md` for defects with no GitHub issue, `doc/plan/` for direction).
+- Document non-obvious decisions in `doc/` (`doc/adr/` for architecture decisions, `doc/issues.md` for defects with no GitHub issue, `doc/plan/` for direction). The architecture clean-up is tracked in `doc/analysis/architecture-remediation.md`.
 
 ## Known stale/rough spots (don't trust blindly)
 

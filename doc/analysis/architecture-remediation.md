@@ -16,17 +16,17 @@ clean-up pass of [phase 4](../plan/phase%204%20-%20first%20release.md), Stage 1.
 
 ## 0. Decisions
 
-Record each as an ADR in `doc/adr/` ([DOC-3]) before starting the work it blocks.
+Recorded as ADRs in [`doc/adr/`](../adr) ([DOC-3]).
 
-| Decision | Blocks | Status |
+| ADR | Decision | Affects |
 |---|---|---|
-| PUT replaces the entry, or merge/PATCH ([C-7]) | 4 | open |
-| `type` separate from `labels`, or reject more than one label ([C-8]) | 4 | open |
-| Attribute type as string id + `AttributeTypeHandler` SPI ([E-2]) | 3, 5 | open |
-| API versioning (`/api/v1` or media type) before the shared model is reshaped | 3, 4 | open |
-| Boot 4 / Java 21+ before or after the shared-model reshape ([B-1], verify the support dates) | 3 | open |
+| [0001](../adr/0001-put-replaces-entries.md) | Entry updates are a full replacement (PUT); optimistic locking via `ETag`/`If-Match` | 4 |
+| [0002](../adr/0002-one-type-per-entry.md) | An entry has exactly one type; the shared model carries `type` instead of `labels` | 4 |
+| [0003](../adr/0003-attribute-type-catalogue.md) | One attribute-type catalogue in commons; per-concern handlers verified complete against it; shared conformance fixtures | 5 |
+| [0004](../adr/0004-no-api-versions-yet.md) | No API versions while everything deploys together; later in the path, `/api/<service>/v<n>` | — |
+| [0005](../adr/0005-spring-boot-4-java-25.md) | Spring Boot 4 and Java 25, right after the safety net | 1 |
 
-## 1. Safety net
+## 1. Safety net and platform
 
 - [ ] [T-4] Frontend: Vitest via `@angular/build:unit-test`, delete the boilerplate specs and `fdescribe`, run in CI.
   Align the Node version ([D-4]).
@@ -34,7 +34,9 @@ Record each as an ADR in `doc/adr/` ([DOC-3]) before starting the work it blocks
 - [ ] [T-2] HDS: one pinned, shared Neo4j container; mocks declared once; `TestDataManager` moved to `src/test`.
 - [ ] [B-3] [B-4] [B-5] HDS inherits the root POM; plugins, properties and the `inContainer` profile defined once;
   one Testcontainers BOM.
-- [ ] [B-2] Current springdoc, managed in the root only, plus a `/v3/api-docs` smoke IT.
+- [ ] [B-2] `/v3/api-docs` smoke IT per service; springdoc managed in the root only.
+- [ ] [B-1] [B-2] [B-5] Spring Boot 4 and Java 25 (ADR 0005): Jackson 3, Boot-4 lines of springdoc and Testcontainers,
+  `java.version` once in the root, Dockerfiles and CI.
 
 ## 2. Quick fixes
 
@@ -70,7 +72,7 @@ Frontend
 - [ ] [L-1] [L-6] [C-13] REST reads and writes the shared schema model. A PO mapper in `persistence` resolves by key and
   never adopts client ids; graph expansion moves into `SchemaService`.
 - [ ] [L-13] `business` works on the shared model; uniqueness via a repository port or the DB constraint.
-- [ ] [L-5] References by type key, domain names instead of `*DTO`, attribute type as a string id.
+- [ ] [L-5] References by type key, domain names instead of `*DTO`.
 - [ ] [L-7] [E-7] Framework-free exceptions; one advice per service plus `ExceptionMapper` beans.
 - [ ] [E-5] `SchemaDefinitionRule` beans instead of `UniqueValidator`, including the missing checks.
 - [ ] [E-6] One attribute-definition PO base and one mapper.
@@ -79,21 +81,31 @@ Frontend
 
 ## 4. HDS restructuring
 
-- [ ] [L-3] [X-3] Entry, relation, meta info, query and result models move to `commons/model/{data,query}`.
+- [ ] [L-3] [X-3] Entry, relation, meta info, query and result models move to `commons/model/{data,query}`; a single
+  `type` instead of `labels` (ADR 0002).
 - [ ] [L-2] [X-2] SDS layout `domain/entry/…`; `EntryRepository` port with a Neo4j adapter; no driver types outside
   `persistence`. Rename the monolith leftovers.
 - [ ] [C-1] One transaction per use case (`executeWrite`/`executeRead` or `Neo4jClient`).
 - [ ] [L-4] [E-4] `ValidationContext { operation, existingEntry, effectiveType }`; rules return errors, never throw.
 - [ ] [E-3] [S-4] [E-8] Internal typed query validated against the schema; filter/operator translators; bounded
   page size and mesh limit; bind parameters; no magic values.
-- [ ] [C-6] [C-7] [C-8] Optimistic locking, update semantics and labels as decided in section 0.
+- [ ] [C-7] PUT replaces the attributes: missing ones are removed, validation runs on the body (ADR 0001).
+- [ ] [C-6] Optimistic locking: `ETag` on reads, `If-Match` required on PUT/DELETE, 412/428 (ADR 0001).
+- [ ] [C-8] Exactly one type per entry; technical `:Entry` label for the key constraint (ADR 0002).
 - [ ] [C-9] [M-2] [M-3] Smaller defects, TODOs without an issue, logging levels.
 
 ## 5. Attribute-type extension point
 
-- [ ] [E-2] Backend `AttributeTypeHandler` beans (validate, convert, map from store). This replaces the [C-23] interim
-  fix and the type switches in validation and `EntryMapper`.
-- [ ] [E-2] Frontend `ATTRIBUTE_TYPE_HANDLERS` registry rendered via `NgComponentOutlet`.
+Follows ADR 0003.
+
+- [ ] [E-2] Catalogue: `AttributeType` in commons states the applicable definition constraints per type.
+- [ ] [E-2] Conformance fixtures per type (valid/invalid values and definitions) in the test-support module ([S-1]).
+- [ ] [E-2] HDS `AttributeTypeHandler` beans (validate, convert, map from store) replace the [C-23] interim fix and the
+  type switches in validation and `EntryMapper`. The registry fails at startup on a missing or duplicate handler.
+- [ ] [E-2] SDS `AttributeDefinitionHandler` beans replace the per-type definition checks; same registry check.
+- [ ] [E-2] Frontend `ATTRIBUTE_TYPE_HANDLERS` typed `Record<AttributeType, …>` (needs the generated model, [X-1]),
+  rendered via `NgComponentOutlet`.
+- [ ] [E-2] HDS, SDS and frontend handler tests run against the conformance fixtures.
 
 ## 6. Frontend structure
 
@@ -121,6 +133,6 @@ Not done on this branch. Listed so that nothing gets lost.
 | [X-7] design-system primitives, theme tokens; [M-5] a11y/i18n | 2 — Design system & UI kit |
 | [C-5] schema-typed filter values, sortable date normalisation | 3 — EDTF (typed conversion is prepared in section 4) |
 | [E-1] additive-only enforcement (`SchemaDiff` + `SchemaChangeRule`) | 5 — Schema governance |
-| [B-1] platform upgrade (unless decided otherwise in section 0) | before 10 — Release |
 | [X-3] commons split into modules; [D-1]–[D-4] containers and CI; [T-7] coverage gates | before 10 — Release |
-| [O-1] observability, [P-1] scalability, API lifecycle, data ops (§11) | 10 — Release / after |
+| [O-1] observability, [P-1] scalability, data ops (§11) | 10 — Release / after |
+| API versions (ADR 0004) | when an independently deployed consumer appears |

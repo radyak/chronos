@@ -68,8 +68,11 @@ It does **not** mean building frameworks for variants nobody asked for (YAGNI).
     - Plain data: Java `record`s (Lombok `@Data` classes until migrated), named in domain language without
       `DTO`/`Response` suffixes. Jackson and Bean Validation annotations are allowed because it is the wire format;
       JPA, Neo4j and Spring annotations are not.
-    - Versioned and **additive-only**; consumers tolerate unknown fields and enum values. Growing sets (attribute types)
-      travel as string ids, not as closed Java enums [E-2].
+    - **Additive-only**; consumers tolerate unknown fields. Services and the UI deploy together, so the API carries
+      no version (ADR 0004).
+    - Sets that every service must handle alike (attribute types) are one catalogue in the shared model. Each
+      consumer's handlers are verified complete against it and tested against shared conformance fixtures (ADR 0003)
+      [E-2].
     - Cross-references use business keys (type key, entry key), not surrogate store ids. Store ids (`id`, `elementId`)
       are opaque, server-owned identifiers at most.
     - Server-owned fields (`id`, `elementId`, `_meta`, versions, timestamps) are part of it, because consumers read
@@ -153,14 +156,14 @@ filters/operators, error mappings, chart/pipeline blocks — go behind an extens
 fancier:
 
 - **Backend:** an interface in `business` + one `@Component` per variant + injection as `List<…>` or a registry keyed by
-  a string id.
+  a string id or catalogue entry.
   Adding a variant = adding one class; no existing class changes.
     - `ValidationRule` (exists) — rules receive a `ValidationContext { operation, existingEntry, effectiveType }` and
       *return* errors instead of throwing [E-4].
     - `SchemaChangeRule` over a `SchemaDiff` enforces additive-only evolution; migrations unlock non-additive changes
       later [E-1].
-    - `AttributeTypeHandler` (validate, convert, map from store) keyed by type id; the type travels as a string in the
-      shared model [E-2].
+    - `AttributeTypeHandler` (validate, convert, map from store) keyed by the `AttributeType` catalogue entry; the
+      registry fails at startup if an entry has no handler [E-2].
     - `FilterTranslator` / operator translators for query filters [E-3]; `ExceptionMapper` for error handling [E-7].
 - **Frontend:** an `InjectionToken` multi-provider registry (e.g. `ATTRIBUTE_TYPE_HANDLERS`, error message templates),
   rendered via `NgComponentOutlet` instead of `@switch` on enums.
