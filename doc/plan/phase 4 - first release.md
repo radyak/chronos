@@ -153,7 +153,7 @@ versioning/snapshots and the social layer (point 8) · multi-admin governance an
 - Write the **design & architecture ruleset** for AI into the repo: layer separation (`rest` → `service` →
   `persistence`/`client`), mapping at the boundary, extension points instead of branching.
 - List the **self-indicated defects** (DTO/domain/AO mix in HDS, stale docs, dead JaCoCo exclusion, proxy/container name mismatch) in `doc/issues.md`.
-- Run the AI analysis against the ruleset and fix the flagged layer violations and couplings.
+- Run the AI analysis against the ruleset ([`doc/analysis/architecture.md`](../analysis/architecture.md)) and fix the flagged layer violations and couplings ([remediation plan](../analysis/architecture-remediation.md)).
 - *Done when:* ruleset committed, defect list current, boundaries mapped, build and tests green.
 
 ### Stage 2 — Design system & UI kit (point 3)

@@ -6,6 +6,8 @@ This review measures the codebase against the priorities stated in `CLAUDE.md` /
 
 The resulting target design is codified as a binding rule in `.claude/rules/architecture.md`; that rule references the finding IDs below as counter-examples.
 
+Progress on fixing the findings is tracked in [`architecture-remediation.md`](architecture-remediation.md).
+
 *Re-review 2026-12-05 (`feature/GH-58_Architecture-maintenance`) against that rule:* findings were re-checked against the code and corrected where needed. Changes are marked **(amended)**, **(corrected)**, **(new)** or **(resolved)**. [§12](#12-rule--finding-index) maps rule sections to findings.
 
 *Re-review 2026-12-13:* the findings were adjusted to the shared-domain-model paradigm (rule §3 "Two kinds of model"). Services and the UI exchange one shared domain model from `chronos-commons` as lingua franca, and custom DTOs are not used for that. Services may use the shared model in every layer, `business` included. A service-internal model is only justified by a concrete need (store representation, a shape the shared model doesn't offer, data the service must control), never by layering alone.
