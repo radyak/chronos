@@ -6,6 +6,8 @@ This review measures the codebase against the priorities stated in `CLAUDE.md` /
 
 The resulting target design is codified as a binding rule in `.claude/rules/architecture.md`; that rule references the finding IDs below as counter-examples.
 
+*Re-review 2026-12-05 (`feature/GH-58_Architecture-maintenance`) against that rule:* findings were re-checked against the code and corrected where needed. Changes are marked **(amended)**, **(corrected)**, **(new)** or **(resolved)**. [§12](#12-rule--finding-index) maps rule sections to findings.
+
 Findings were collected by four parallel focused reviews (HDS; SDS + commons + wiki + ui + dev-auth; frontend; build/infra/security/ops) and consolidated here; overlaps were merged. All findings were derived from reading the code; the high-severity ones were additionally spot-checked. Items marked *(verify)* rely on external facts (versions/support dates) that should be double-checked.
 
 **Legend**
@@ -28,7 +30,7 @@ Findings were collected by four parallel focused reviews (HDS; SDS + commons + w
 | 1 | Security | Dev RSA **private key + JWT minting beans ship in the main jar** of every service image; one profile (`test`/`test-security`) makes a service trust self-minted admin tokens (and it logs ~100-year admin JWTs). A `no-security` profile likewise opens admin endpoints. | [S-1], [S-2] |
 | 2 | Extensibility / data integrity | **Additive-only schema evolution is not enforced** — PUT on a type can remove attributes or change types; a test even asserts removal works. | [E-1] |
 | 3 | Layering | **SDS binds JPA `*PO` entities directly to REST** (clients can set ids → re-parent attributes of other types); **HDS `service` package is really persistence** (Cypher-DSL, Neo4j driver types) and the internal `Entry` is the API model. | [L-1], [L-2], [L-3] |
-| 4 | Correctness | HDS writes are **not transactional** (raw auto-commit sessions despite `@Transactional`); create accepts client `elementId`/`_meta` (duplicate keys possible); missing mandatory attribute → **500** (NPE in `Map.of`). | [C-1]–[C-4] |
+| 4 | Correctness | HDS writes are **not transactional** (raw auto-commit sessions despite `@Transactional`); create accepts client `elementId`/`_meta` (duplicate keys possible); missing mandatory attribute → **500** (NPE in `Map.of`); **array attributes of any type other than ENUM are always rejected**. | [C-1]–[C-4], [C-23] |
 | 5 | Correctness (FE) | Frontend **discards edits of type-specific attributes** on save; **cancelling a delete still navigates away**; admin HTTP interceptors registered on a route **never run**. | [C-10]–[C-12] |
 | 6 | Extensibility | `AttributeType` is a **closed enum in the shared wire model**, handled by if-chains/switches in HDS validation, HDS mapping, and several frontend templates. Adding a type = coordinated release of 4 modules. | [E-2] |
 | 7 | Resilience | Inter-service/external HTTP clients have **no timeouts**, no error mapping, no caching (HDS→SDS on every write; wiki→Wikipedia). | [R-1] |
@@ -52,11 +54,14 @@ Suggested order: security quick fixes (S-1, S-2, S-3, S-6) → data-integrity fi
   → Request/response DTOs + mapper in `rest`; service returns a `MeshResult`; persistence returns a domain `LabelCount`.
 - **[L-4] 🟠 HDS validation rules depend on the query builder.** `IsUniqueValidationRule.java:24`, `IsChangeableValidationRule.java:22` inject `CypherService`. → Rules depend on the repository port plus a `ValidationContext` (see [E-4]).
 - **[L-5] 🟠 Shared API DTOs double as SDS domain model.** `commons/model/schema/*` (`SchemaResponse`, `Type`, `Attribute`, `Relation`) is the HDS↔SDS wire contract *and* is used inside SDS business code (`DefaultTypeAttributesRule` holds `Set<Attribute>`).
-  → Extract a versioned `chronos-schema-api` contract module (DTOs only); SDS gets its own domain model and maps at the edge.
+  **(amended)** The consumer side has the same problem: HDS `SchemaClient.getType` returns the wire `SchemaResponse` straight to `ValidationService`, and the `ValidationRule` contract itself is typed on the wire DTO (`validate(Entry, Type)`). Every change to the contract therefore ripples into every HDS rule.
+  → Extract a versioned `chronos-schema-api` contract module (DTOs only); SDS gets its own domain model and maps at the edge; HDS `client` maps the response to an HDS-side `EffectiveType` / `AttributeDefinition` before it reaches the service.
 - **[L-6] 🟠 SDS REST mapper contains business/query logic.** `sds/rest/mappers/ModelMapper.java:20-21,91-110` injects `DefaultTypeAttributesRule` and decides graph expansion (inbound/outbound relations, neighbour types); controllers repeat `meta.base/depth` assembly three times (`SchemaController.java:25-50`, `AdminSchemaController.java:21-50`).
   → `SchemaService.getSchema(key, depth)` returns a domain view; mapper only converts.
-- **[L-7] 🟠 HTTP semantics leak into domain exceptions.** `commons/exception/*.java` carry `@ResponseStatus`; HDS `SchemaValidationException.java:11` too; SDS `business/ValidationException.java:11` is annotated `BAD_GATEWAY` (502 — plain wrong); `ValidationError` carries Jackson annotations; persistence code throws them. → Framework-free exceptions, mapped only in the `@RestControllerAdvice`.
+- **[L-7] 🟠 HTTP semantics leak into domain exceptions.** `commons/exception/*.java` carry `@ResponseStatus`; HDS `SchemaValidationException.java:11` too; SDS `business/ValidationException.java:11` is annotated `BAD_GATEWAY` (502). **(corrected)** The response is actually 400, because `ChronosSchemaDefinitionServiceExceptionHandler` handles the exception explicitly, so the annotation is dead and misleading rather than effective. Today two mechanisms decide the status, which is exactly what the rule forbids. HDS `ValidationError` carries Jackson annotations; persistence code throws `NotFoundException`/`InvalidDataException` (`CypherService.java:191,234`). → Framework-free exceptions, mapped only in the `@RestControllerAdvice`.
 - **[L-8] 🟢 Misplaced dependencies.** SDS `DefaultTypeAttributesRule.java:7,46` loads resources via a *dev config* class' classloader; SDS entities import `config.i18n.I18nConstants`; ui-service `AuthConfig` (`@ConfigurationProperties`) is a `@Configuration` in the `model` package, `WebAppConfig` a private record inside a controller; HDS `EntryFilterExtractor` is a `@Service` in `rest`; wiki `WikipediaModelMapper` is a `@Service` with only static methods.
+- **[L-13] 🟠 (new) SDS `business` depends on `persistence` and `config`.** The rule's direction is `business ← persistence`, but `sds/business/UniqueValidator.java` injects `TypePORepository` and validates `TypePO`/`RelationPO`; `ValidationError` messages come from `config.i18n.I18nConstants`; `DefaultTypeAttributesRule` loads via `config.dev.TestDataImportConfig` (see [L-8]). As a result, the reference layout that HDS is supposed to converge on ([X-2]) is itself inverted at the core.
+  → Business rules operate on the domain model from [L-1]; the uniqueness of a type key is checked through a port (`SchemaTypeRepository.existsByKeyAndIdNot`) or left to the DB constraint ([C-18]).
 
 ### Frontend
 
@@ -73,7 +78,7 @@ Suggested order: security quick fixes (S-1, S-2, S-3, S-6) → data-integrity fi
 - **[E-1] 🔴 Additive-only schema evolution is not enforced.** `sds/service/SchemaService.java:67-88` + `AdminSchemaController.java:35-50`: PUT replaces the whole type — removing attributes/relations, changing an attribute's `type`, toggling `isMandatory`/`isUnique`/`allowedValues` all succeed; `AdminApiTypeUpdateIntegrationTest.java:170-195` (`canRemoveAttributeFromExistingType`) asserts removal. Existing HDS data can become silently invalid.
   → Extension point `SchemaChangePolicy`: compute a `SchemaDiff(old, new)` and run `List<SchemaChangeRule>` beans (`NoAttributeRemovalRule`, `NoTypeChangeRule`, `NewAttributesMustBeOptionalRule`, …). Non-additive changes later unlocked by a `MigrationStrategy` bean — exactly the phase-4 decision.
 - **[E-2] 🔴 Attribute types are a closed enum handled by switches in many places.** `commons/model/schema/AttributeType.java` is compiled into the shared wire model and SDS persistence (`TypeAttributePO.java:41`). It is branched on in:
-  - HDS `IsCorrectTypeValidationRule.java:49-54,65-87` (if-chain, ENUM unchecked, arrays not checked element-wise)
+  - HDS `IsCorrectTypeValidationRule.java:49-54,65-87` (if-chain, ENUM unchecked, arrays not checked element-wise; see [C-23] for the resulting bug)
   - HDS `EntryMapper.java:94-115` (switch on driver type-name strings)
   - FE `dynamic-input.component.html:2-52` (`@switch`), `edit-attribute-dialog.component.ts:43-54` + `.html:129,156,176,196` (`isType(...)`, `!== WIKIQID`)
   - FE `entry-attribute-form.service.ts` (validators)
@@ -97,7 +102,8 @@ Suggested order: security quick fixes (S-1, S-2, S-3, S-6) → data-integrity fi
 - **[X-1] 🟠 API contracts are hand-mirrored — and already drifted.** FE `common/model/data/query/list-query.model.dto.ts` is flat (`page/pageSize/sortBy/sortOrder`) while HDS `ListQuery` has `entryFilters`, `pagination{}`, `sorting[]`; `FilterOperator` ≠ `ConditionOperator` (`not/gt/has` missing); `'asc'` vs `ASC`; `historical-data.client.ts:19` casts params `as any`. `CLAUDE.md`'s "mirrored 1:1" claim is not true.
   → Generate TS models from each service's `/v3/api-docs` (`openapi-typescript` / `ng-openapi-gen`) as a build step; typed `ListQuery → HttpParams` serializer. Pairs well with [L-5] (contract module) on the Java side.
 - **[X-2] 🟠 Inconsistent backend package layouts.** SDS: `domain/<aggregate>/{business,persistence,rest,service}`; HDS: flat `model/service/rest/persistence/exception/utils` with only `shared/rest/errorhandling` aligned; wiki: flat `client/dto/mapper/model/rest/service` where "dto" means *Wikipedia* payloads (elsewhere "dto" = our API). HDS main class `ChronosBackendApplication` and pom name `chronos-backend` are monolith leftovers.
-  → Converge on the SDS layout for all services; name external payloads `Wikipedia*Response`; rename HDS artifacts.
+  **(amended)** `Util` dumping grounds, which the rule bans: HDS `utils/ReflectionUtils` and `utils/ChronosDateSpecValidator` (unused, [M-1]), `service/CypherDslUtils` (actually the filter/sort translator of [E-3]), FE `common/util/time-util.ts`.
+  → Converge on the SDS layout for all services (after fixing [L-13]); name external payloads `Wikipedia*Response`; rename HDS artifacts; name classes after what they translate or represent (`EntryFilterTranslator`, `DateNotation`).
 - **[X-3] 🟠 `chronos-commons` is an overweight shared kernel.** It forces web, security, OAuth2 resource server, JOSE and cache on every consumer (`chronos-commons/pom.xml:26-49`) and is wired via `@ComponentScan("net.fvogel.chronos.commons")`; ui-service needs dummy `app.auth.principle-attribute=` / `admin-role=` (`application.properties:8-9`). It also contains test-only code ([S-1]) and a wiki-only `SupportedLanguage`.
   → Split into `chronos-schema-api` (contracts), `chronos-commons-web` (error model/handling), `chronos-commons-security` (converter + shared `SecurityFilterChain` factory) as **Spring Boot auto-configurations** (`AutoConfiguration.imports`, `@ConditionalOnProperty`, `@ConfigurationProperties("app.auth")`), and `chronos-test-support` (test scope).
 - **[X-4] 🟠 Security configuration drifts between services.** Public paths use `.anonymous()` in HDS (`config/security/SecurityConfig.java:37`), wiki (`:31`), ui-service (`:23`) but `.permitAll()` in SDS (`:46`). **`anonymous()` rejects requests that carry a valid bearer token with 403** — latent only because the SPA attaches tokens exclusively to `/admin` URLs. CSRF disabled everywhere except wiki (`:27`); `http.cors(withDefaults())` without a `CorsConfigurationSource` (no-op); `NoSecurityConfig` duplicated in 3 services, absent in ui; admin role defaults differ per service while dev-auth mock only emits `chronos_client_admin` (compose overrides hide it).
@@ -124,6 +130,11 @@ Suggested order: security quick fixes (S-1, S-2, S-3, S-6) → data-integrity fi
 - **[C-2] 🔴 Create accepts client `elementId` → duplicate keys.** `DataService.java:78-84`: `IsChangeable` finds the referenced node, `IsUnique` skips it as "self", `CREATE` makes a second node with the same key; `update`/`delete` then match by label+key (`CypherService:192-194`) and hit both. → Ignore/reject `elementId` on create; **Neo4j uniqueness constraint on `key`** as backstop.
 - **[C-3] 🔴 Create accepts client `_meta`.** Only `createAuthor` is overwritten; `version`, dates, `lastUpdateAuthor` persisted as sent (`EntryMapper.java:68-83`). → Create-request DTO without `_meta`; `MetaInfo.forCreation(author, clock)`.
 - **[C-4] 🔴 Missing mandatory attribute → 500.** `ChronosHistoricalDataServiceExceptionHandler.java:49` `Map.of("value", null)` throws NPE; `IsMandatoryValidationRule` always reports null. → Null-tolerant map + IT.
+- **[C-23] 🟠 (new) Array attributes fail the type check.** `IsCorrectTypeValidationRule.java:65-87` compares the *whole* value against the element type. Two consequences:
+  - an `isArray` attribute of type `STRING`, `NUMBER`, `WIKIQID` or `DATENOTATION` is always rejected with `CORRECT_TYPE`, because a `List` is not a `String`/`Number`
+  - `IsArrayValidationRule` only checks `isArray → collection`, never the reverse, so a list sent to a non-array `ENUM` attribute passes both rules
+
+  Tests cover arrays only for `ENUM` (`ValidationServiceTest`, `mock-responses/TestType.json`), which the type rule doesn't check at all, so the gap is invisible. This is the concrete cost of [E-2]. → Element-wise validation inside the `AttributeTypeHandler`, plus a bidirectional array-shape check with tests per type.
 - **[C-5] 🟠 Filter values are always strings.** `BaseAttributeFilter.java:11`, `CypherDslUtils.java:100-122`: `height=178` never matches numbers; `gt/lt` on DATENOTATION compares lexically (`"-44" < "-45"`, `"9" > "10"`). Directly relevant for EDTF plans. → Schema-type-aware value conversion ([E-2]); store a sortable normalized date (e.g. day index / EDTF lower/upper bound) next to the notation string.
 - **[C-6] 🟠 No optimistic locking.** `_meta.version` incremented but never compared (`DataService.java:86-94`). → Conditional update on version, 409 on mismatch.
 - **[C-7] 🟠 Update semantics undefined.** PUT only SETs present attributes (`CypherService.java:199-210`), validation runs on the partial body, not the merged state. → Define PUT as replace (REMOVE missing) or explicit merge/PATCH; validate the resulting entry.
@@ -136,10 +147,12 @@ Suggested order: security quick fixes (S-1, S-2, S-3, S-6) → data-integrity fi
   - unique check compares string values only and has a check-then-act race
   - `SecurityService` NPE without authentication
   - timestamps are zone-less `LocalDateTime.now().toString()` with no injectable `Clock`
+  - **(new)** `CypherService.update` writes the `_version`/`_create*`/`_lastUpdate*` properties into the *caller's* `entry.getAttributes()` map (`CypherService.java:199-200` → `EntryMapper.mapMetaUpdates`). Persistence mutating a domain object passed into it is a hidden side effect
+  - **(new)** `EntryMapper` reads `_version` with `asInt(1)`, so missing or corrupt metadata silently becomes version 1
 
 ### Commons / SDS / wiki / ui
-- **[C-13] 🔴 Update endpoint doesn't bind path to body.** `AdminSchemaController.java:35-49` only checks `{key}` exists; body id null/different → create/duplicate or overwrite another type; response built from the request body, not persisted state.
-- **[C-14] 🟠 Inverted predicate.** `sds/business/DefaultTypeAttributesRule.java:39-41` `isDefaultAttribute` returns true when the key is *not* a default (`noneMatch`); `SchemaService.java:72` relies on it. Posting an attribute named like a default is silently dropped instead of rejected. → Rename/invert + `ReservedAttributeKeyRule` (400).
+- **[C-13] 🔴 Update endpoint doesn't bind path to body.** `AdminSchemaController.java:35-49` only checks `{key}` exists; body id null/different → create/duplicate or overwrite another type; response built from the request body, not persisted state. **(amended)** `POST /types` (`:21-33`) has the same issue: a client-sent `id` makes `typePORepository.save` merge into the existing row, and `UniqueValidator.hasDuplicateKey` deliberately skips the row with that id. In effect, "create" can rename or overwrite any existing type *(verify with an IT)*.
+- **[C-14] 🟠 Inverted predicate.** `sds/business/DefaultTypeAttributesRule.java:39-41`: `isDefaultAttribute` (exposed as `isDefaultTypeAttribute`/`isDefaultRelationAttribute`) returns true when the key is *not* a default (`noneMatch`). **(corrected)** `SchemaService.java:72` and `:107` rely on it, i.e. types *and* relations are affected. Posting an attribute named like a default is silently dropped instead of rejected. → Rename/invert + `ReservedAttributeKeyRule` (400).
 - **[C-15] 🟠 JPA mapping issues.**
   - Unidirectional `@OneToMany @JoinColumn` without `orphanRemoval`/cascade (`TypePO.java:51-55`, `RelationPO.java:40-44`), so removed attributes linger with `type_id = NULL`
   - `@Data` on bidirectional entities causes `toString` stack overflow and hashCode over lazy collections inside HashSets
@@ -210,15 +223,17 @@ Suggested order: security quick fixes (S-1, S-2, S-3, S-6) → data-integrity fi
 ## 6. Maintainability & code hygiene
 
 - **[M-1] 🟢 Dead code / leftovers.**
-  - HDS `ChronosDateSpecValidator` is unused, and its pattern `\d{1,4}` contradicts `IsCorrectType`'s `\d{1,6}` (keep one DATENOTATION/EDTF validator)
+  - HDS `ChronosDateSpecValidator` is unused, and its pattern `\d{1,4}` contradicts `IsCorrectType`'s `\d{1,6}` (keep one DATENOTATION/EDTF validator). **(amended)** `IsCorrectType`'s own javadoc still documents `\d{1,4}` above the `\d{1,6}` pattern
   - `org.reflections` dependency unused (HDS pom `:39-43`)
   - SDS `RelationPORepository.findByKey`, empty `CachingConfig.customize`, unused loggers
   - wiki `BaseIntegrationTest.getEntity` calls `/api/schema`
   - FE: `console.log`s, unused `AdminWikiService`, `onlyDefaults` mappers, commented-out blocks, placeholder footer links, `['dummy']` route, no `**` not-found route, outdated `network-graph/README.md`
   - unused npm deps `ngx-color-picker`, `@angular/cdk`, `@angular/animations`; misaligned FontAwesome versions
-- **[M-2] 🟢 Stale TODOs.** `ValidationService.java:31-36` still lists `isChangeable` as missing (it exists — `CLAUDE.md` repeats this); GH-23 TODO in `CypherService.java:203`.
+- **[M-2] 🟢 Stale TODOs.** ~~`ValidationService.java:31-36` still lists `isChangeable` as missing~~ **(resolved** in `9d26262`; `CLAUDE.md` fixed too). Still open:
+  - the GH-23 TODO in `CypherService.java:203` is likely obsolete, since `IsChangeableValidationRule` already rejects changes to non-changeable attributes
+  - **(new)** TODOs without an issue, which the rule doesn't allow: `CypherService.java:92` (first relation filter only, see [E-3]), `EntryMapper.java:22` ("Split and clean up"), `ChronosHistoricalDataServiceExceptionHandler.java:44`, `ValidationService.java:32`
 - **[M-3] 🟢 Logging.** Validation logs at INFO per call/attribute (`ValidationService.java:48`, `IsUniqueValidationRule.java:30,35`); string-concatenated log messages in wiki; exceptions without messages (`NotFoundException()`, `InvalidParameterException()`); typo `StringToSupportedLanguagConverter`, `notifcation.model.ts`.
-- **[M-4] 🟢 DI style.** Field `@Autowired` is the documented convention but prevents plain unit tests ([T-3]); `SchemaClient` mixes constructor and field `@Value`. → Consider constructor injection (`@RequiredArgsConstructor`) + `@ConfigurationProperties` as the convention for new code, and update `CLAUDE.md` accordingly.
+- **[M-4] 🟢 DI style.** Field `@Autowired` is the documented convention but prevents plain unit tests ([T-3]); `SchemaClient` mixes constructor and field `@Value`. → Consider constructor injection (`@RequiredArgsConstructor`) + `@ConfigurationProperties` as the convention for new code, and update `CLAUDE.md` accordingly. **(amended)** The convention is now decided: the rule (§3) and `CLAUDE.md` make constructor injection mandatory for new and touched classes. 20 main classes still use field `@Autowired` (all of HDS and SDS); wiki and ui-service already use constructor injection and serve as the reference.
 - **[M-5] 🟢 Accessibility & i18n (FE).**
   - icon-only buttons without `aria-label`
   - clickable `<td>`s are not keyboard-accessible
@@ -287,10 +302,10 @@ Suggested order: security quick fixes (S-1, S-2, S-3, S-6) → data-integrity fi
 ## 10. Documentation
 
 - **[DOC-1] 🟠 `CLAUDE.md` references.**
-  - `doc/plan/phase 4 - first release.md` is cited as authoritative but **doesn't exist** (only phases 0–3)
-  - the Liquibase procedure is in `chronos-schema-definition-service/README.md`, not `chronos-commons/README.md`
-  - the "query models mirrored 1:1" claim is false ([X-1])
-  - `isChangeable` is listed as missing but exists
+  - `doc/plan/phase 4 - first release.md` is cited as authoritative but **doesn't exist** (only phases 0–3); still open
+  - ~~the Liquibase procedure is in `chronos-schema-definition-service/README.md`, not `chronos-commons/README.md`~~ **(resolved)**
+  - the "query models mirrored 1:1" claim is false ([X-1]); still open. **(new)** `CLAUDE.md` also says the *client* dedupes mesh records, but `DataController.mesh` does it ([L-3])
+  - ~~`isChangeable` is listed as missing but exists~~ **(resolved)**
 - **[DOC-2] 🟠 Stale docs.**
   - `doc/build.md` describes a single image, a `docker-publish.yml` workflow, signed images and a `master` branch, none of which exist
   - `doc/deployment.md` documents `DB_*` variables (code uses `APP_DB_*`), omits all HDS variables and has a wrong app-config path
@@ -327,3 +342,32 @@ Suggested order: security quick fixes (S-1, S-2, S-3, S-6) → data-integrity fi
 - **Auditability.** `_meta` authorship exists but no change history. The planned review service will cover part of this; consider domain events now (entry/type created/updated) as a cheap seam for the future review service, evidence nodes and cache invalidation.
 - **Frontend runtime.** Zone-based change detection with mutable state blocks OnPush/zoneless; no bundle budgets matched to reality; no error monitoring (e.g. Sentry-style) or web-vitals.
 - **Supply chain.** No dependency update automation, no SBOM, no license scanning.
+
+---
+
+## 12. Rule → finding index
+
+Reverse index for `.claude/rules/architecture.md`: which findings violate which rule section. A finding is closed when the code complies with the rule section listed for it.
+
+| Rule section | Findings |
+|---|---|
+| §1 Priorities: correct & secure | [C-1]–[C-4], [C-10]–[C-13], [C-23], [S-1], [S-2] |
+| §1/§2 KISS & readability | [E-5], [E-6], [X-7], [M-1], [M-2], [M-3] |
+| §2 SOLID (S, I, D) | [L-4], [L-6], [E-4], [L-12] |
+| §2 Transparency (magic values, fail loudly, server-owned data, config, logging) | [E-8], [C-2], [C-3], [C-9], [C-20], [C-22], [X-8], [M-3], [S-7] |
+| §3 Package layout / dependency direction | [L-2], [L-8], [L-13], [X-2] |
+| §3 Layer table (`rest`, `service`, `business`, `persistence`, `client`) | [L-1], [L-2], [L-3], [L-6], [L-7], [C-1], [C-15], [R-1], [S-3] |
+| §3 DTOs & contracts (additive-only, tolerant readers) | [L-1], [L-5], [C-13], [E-1], [E-2], [X-1] |
+| §3 Errors (one advice, message codes) | [L-7], [E-7], [C-4], [C-19], [S-7] |
+| §3 Dependency injection | [M-4], [T-3] |
+| §3 Persistence specifics | [C-15]–[C-18], [P-1] |
+| §3 `chronos-commons` scope | [X-3], [S-1] |
+| §4 Extension points | [E-1]–[E-5], [E-7], [C-23] |
+| §5 Frontend dependency direction | [L-9], [L-10], [L-11], [X-1] |
+| §5 Components, state, Angular style | [L-12], [C-10]–[C-12], [C-21], [C-22], [X-5] |
+| §5 UI / design system, a11y | [X-7], [M-5] |
+| §5 Dev/mock code out of prod | [X-6], [S-5] |
+| §6 Security by design | [S-1]–[S-6], [X-4] |
+| §7 Testing | [T-1]–[T-7] |
+
+Not covered by the rule (out of scope for code design; tracked here only): build [B-*], delivery [D-*], docs [DOC-*], and the aspects in §11.
