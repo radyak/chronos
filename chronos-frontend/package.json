@@ -9,6 +9,7 @@
     "prebuild": "node ci/update-version.js",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
+    "pretest": "node ci/update-version.js",
     "test": "ng test"
   },
   "private": true,

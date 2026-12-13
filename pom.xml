@@ -31,6 +31,8 @@
         <java.version>17</java.version>
         <springdoc.version>2.8.17</springdoc.version>
         <jacoco.version>0.8.14</jacoco.version>
+        <!-- 1.21.3 (Boot 3.5 default) is rejected by Docker 29, e.g. on GitHub runners; drop with Boot 4 -->
+        <testcontainers.version>1.21.4</testcontainers.version>
     </properties>
 
     <dependencyManagement>
