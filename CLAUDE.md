@@ -15,7 +15,7 @@ Two audiences are targeted:
 The app is **pre-release and in build-up**. `doc/plan/phase 0..4` document the reasoning history; `doc/plan/phase 4 - first release.md` is the current, authoritative direction. The explicit engineering priority is **extensibility and agility over completeness**: open-closed and clean architecture win over shortcuts, because the past PoCs' "quick fixes" are precisely what phase 4 is now paying off ("design blots"). Concretely, when adding to this codebase:
 
 - Prefer **new implementations of an existing abstraction** over branching inside existing code (e.g. a new `ValidationRule` bean rather than an `if` in `ValidationService`).
-- Keep **layers separated**: `rest` (controllers/DTOs) → `service` (domain) → `persistence`/`client` (I/O). Domain services must not leak Neo4j/JPA/HTTP types outward. A known outstanding defect from phase 2 is a mix of DTO / domain / "AO" objects — do not add to it; prefer mapping at the boundary (`EntryMapper`, `ModelMapper`).
+- Keep **layers separated**: `rest` (controllers) → `service` (domain) → `persistence`/`client` (I/O). Domain services must not leak Neo4j/JPA/HTTP types outward. Services and the UI talk in one **shared domain model** (lingua franca, in `chronos-commons`), not custom DTOs. It may be used in every layer; a **service-internal model** (e.g. JPA `*PO`s) is added only where there is a concrete need, not for layering's sake. A known outstanding defect from phase 2 is a mix of DTO / domain / "AO" objects — do not add to it.
 - Anything that will grow (schema types, validation, query filters, chart/pipeline blocks) belongs behind an **extension point**, not in a switch.
 
 Decisions already made in phase 4 that constrain design:
@@ -41,7 +41,7 @@ Quasi-microservices behind a Traefik gateway; every backend is an independent Sp
 | `chronos-historical-data-service` (HDS) | 8010 | `/api/data` — entries & relations, list/mesh queries, validation against the schema | Neo4j (Cypher-DSL) |
 | `chronos-wiki-service` | 8050 | `/api/wiki` — Wikipedia/Wikidata lookup & summaries | none (cached) |
 | `chronos-ui-service` | 8040 | `/api/ui` — public web app config (`app-config.json`) and jumbotron images | filesystem |
-| `chronos-commons` | — | shared API models (`model.schema.*`), error handling, JWT auth converter, test JWT support | — |
+| `chronos-commons` | — | shared domain model (lingua franca; today only `model.schema.*`), error handling, JWT auth converter, test JWT support | — |
 | `chronos-dev-auth` | 7020 | mock OAuth2 server for local dev only | — |
 
 Key flows:

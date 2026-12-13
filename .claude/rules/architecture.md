@@ -28,7 +28,7 @@ It does **not** mean building frameworks for variants nobody asked for (YAGNI).
   dumping grounds.
 - Comments explain *why*, never *what*. No commented-out code, no dead code, no stale TODOs (link an issue:
   `TODO(GH-123)`).
-- Prefer immutability: Java `record`s for DTOs/value objects, `readonly`/signals in TypeScript. No in-place mutation of
+- Prefer immutability: Java `record`s for the shared model and value objects, `readonly`/signals in TypeScript. No in-place mutation of
   shared state.
 - One way of doing a thing per module. Consistency with neighbouring code beats a local improvement; repo-wide style
   changes are their own commit/PR.
@@ -58,6 +58,42 @@ It does **not** mean building frameworks for variants nobody asked for (YAGNI).
 
 ## 3. Backend layering
 
+**Two kinds of model**
+
+- **Shared domain model** — the *lingua franca*, for now in `chronos-commons` (`net.fvogel.chronos.commons.model.<area>`,
+  e.g. `schema`, `data`, `query`, `wiki`). Services use it to talk to each other *and* to the UI: request and response
+  bodies of every REST endpoint, inter-service clients, and the frontend's domain model (§5) [L-3, L-5, X-1]. There are
+  no per-service request/response DTOs for data the shared model can represent. A service that needs a new concept on
+  the wire adds it to the shared model.
+    - Plain data: Java `record`s (Lombok `@Data` classes until migrated), named in domain language without
+      `DTO`/`Response` suffixes. Jackson and Bean Validation annotations are allowed because it is the wire format;
+      JPA, Neo4j and Spring annotations are not.
+    - Versioned and **additive-only**; consumers tolerate unknown fields and enum values. Growing sets (attribute types)
+      travel as string ids, not as closed Java enums [E-2].
+    - Cross-references use business keys (type key, entry key), not surrogate store ids. Store ids (`id`, `elementId`)
+      are opaque, server-owned identifiers at most.
+    - Server-owned fields (`id`, `elementId`, `_meta`, versions, timestamps) are part of it, because consumers read
+      them. The receiving service therefore ignores or overwrites them on input: create never adopts them, update takes
+      its identity from the path [C-2, C-3, C-13]. Don't hide them with `@JsonProperty(access = READ_ONLY)`; that would
+      also hide them from consuming services.
+    - Result shapes that are domain concepts (a schema graph, a query result echoing its query) belong to it too. Pure
+      transport concerns (the shared error model, binding of query parameters) don't need to.
+- **Internal model** — a service-owned class in `business`, or `*PO`/store records in `persistence`. It is introduced
+  only for a concrete reason, never for the sake of layering: every mapping adds code, complexity and indirection.
+  Reasons that justify one:
+    - The store needs its own representation. JPA `*PO`s carry annotations and relationships; the shared model is never
+      annotated for persistence [L-1].
+    - The logic needs a shape the shared model doesn't offer. Examples are an effective type with attribute lookup by
+      key [E-4], or a query whose values are converted to their schema types and whose property names are validated
+      [C-5, S-4].
+    - The service must control data that resetting a few fields on the shared model can't protect.
+
+  Otherwise every layer, `business` included, works on the shared model directly. HDS rules validating a shared `Entry`
+  against a shared `Type` are an example.
+    - Where an internal model exists, its mapper sits where the shared model enters or leaves the code that needs it
+      (PO mappers in `persistence`). Mappers only convert, they don't decide.
+    - `*PO` and internal-model objects are never bound as REST bodies or exposed to other services.
+
 **Package layout** (the SDS reference layout; HDS/wiki/ui converge on it when touched [X-2]):
 
 ```
@@ -65,33 +101,31 @@ net.fvogel.chronos.<service>
 ├── config/                       Spring wiring, security, caching, properties
 ├── shared/                       service-wide cross-cutting code (error handling, …)
 └── domain/<aggregate>/
-    ├── rest/                     controllers, request/response DTOs, DTO↔domain mappers
+    ├── rest/                     controllers (bind/return the shared model), query-parameter binding
     ├── service/                  use cases, transactions, orchestration
-    ├── business/                 domain model, rules, domain exceptions — framework-free
-    ├── persistence/              repositories/adapters, *PO entities, Cypher, PO↔domain mappers
-    └── client/                   outbound HTTP adapters + external payloads (`Wikipedia*Response`)
+    ├── business/                 rules, domain exceptions, internal model where justified — framework-free
+    ├── persistence/              repositories/adapters, *PO entities, Cypher, store ↔ model mappers
+    └── client/                   outbound HTTP adapters; third-party payloads (`Wikipedia*Response`)
 ```
 
 **Dependency direction:** `rest → service → business ← persistence / client`.
-`business` imports neither Spring Web, JPA, Neo4j, Jackson nor HTTP types.
+`business` itself imports neither Spring Web, JPA, Neo4j, Jackson nor HTTP types. It may use the shared model, whose
+Jackson annotations are only serialization hints.
 
-| Layer         | Must                                                                                                                       | Must not                                                                                                                   |
-|---------------|----------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------|
-| `rest`        | validate input (Bean Validation, bounds like `@Max` on page size), map DTO ↔ domain, delegate, return                      | contain business logic, query assembly or graph traversal [L-3, L-6]; bind `*PO` or domain objects as request bodies [L-1] |
-| `service`     | own the unit of work (`org.springframework…@Transactional`, `readOnly` for reads) [C-1, C-15]; orchestrate rules and ports | build queries, know driver/HTTP types [L-2]                                                                                |
-| `business`    | hold the domain model and rules; throw framework-free exceptions                                                           | carry `@ResponseStatus`, Jackson or JPA annotations [L-7]                                                                  |
-| `persistence` | encapsulate the store; return domain types; use bind parameters (`Cypher.parameter`)                                       | leak `Result`, `Record`, `Node`, `Statement` or `*PO` upward [L-2]                                                         |
-| `client`      | set timeouts, encode URIs (`UriComponentsBuilder`), map remote errors to domain exceptions (→ 502/503) [R-1, S-3]          | return raw remote payloads to the service                                                                                  |
+| Layer         | Must                                                                                                                                                                         | Must not                                                                                                                                                                         |
+|---------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `rest`        | validate input (Bean Validation, bounds like `@Max` on page size), bind and return the shared model, delegate                                                                | contain business logic, query assembly or graph traversal [L-3, L-6]; bind `*PO` or internal-model objects as bodies [L-1]; define custom DTOs for data the shared model carries |
+| `service`     | own the unit of work (`org.springframework…@Transactional`, `readOnly` for reads) [C-1, C-15]; reset server-owned fields on input; orchestrate rules and ports               | build queries, know driver/HTTP types [L-2]                                                                                                                                      |
+| `business`    | hold the domain rules (and an internal model where justified); throw framework-free exceptions                                                                               | carry `@ResponseStatus`, Jackson or JPA annotations itself [L-7]; depend on `persistence`, `config` or web types [L-13]                                                          |
+| `persistence` | encapsulate the store; accept and return shared- or internal-model types; use bind parameters (`Cypher.parameter`)                                                           | leak `Result`, `Record`, `Node`, `Statement` or `*PO` upward [L-2]; annotate the shared model for persistence; mutate the objects passed in [C-9]                                |
+| `client`      | set timeouts, encode URIs (`UriComponentsBuilder`), map remote errors to domain exceptions (→ 502/503) [R-1, S-3]; return the shared model or map third-party payloads into it | return raw third-party payloads to the service                                                                                                                                  |
 
-**DTOs and contracts**
+**Endpoints**
 
-- Separate request and response DTOs whenever the server owns fields. A *create* request never contains `id`,
-  `elementId` or `_meta`.
 - Update endpoints bind the path identifier to the body and resolve children by business key, never by client-sent
   id [C-13, L-1].
-- Inter-service wire contracts (schema API) are DTOs only, versioned and **additive-only**; consumers tolerate unknown
-  fields and enum values. A wire DTO is never the domain model of the service that owns it [L-5].
-- Map at the boundary in dedicated mappers; mappers only convert, they don't decide.
+- The service resets server-owned fields arriving in a shared-model body before any logic sees them. On create the
+  server sets them; on update they come from the stored state [C-2, C-3].
 
 **Errors** — domain exceptions are plain Java; HTTP status mapping happens in exactly one `@RestControllerAdvice` per
 service (or via `ExceptionMapper` beans) [L-7, E-7]. Error responses carry stable `org.chronos.*` message codes, never
@@ -105,11 +139,12 @@ classes so that rules, mappers and services are unit-testable without Spring [M-
 - SDS schema changes via Liquibase only; every column has the same default/nullability as the Java model; constraints (
   uniqueness, FKs) live in the DB as backstop [C-18].
 - No Lombok `@Data` on JPA entities (`@Getter/@Setter` + explicit id-based `equals/hashCode`) [C-15].
-- Cache immutable DTOs/domain objects, never attached entities [C-16].
+- Cache immutable shared- or internal-model objects, never attached entities [C-16].
 
-**`chronos-commons`** contains only what *every* consumer needs: contract DTOs, error model, security
-auto-configuration. Nothing service-specific, nothing test-only in `src/main` [X-3, S-1]. If only one service needs it,
-it lives in that service.
+**`chronos-commons`** contains only what is shared across service boundaries: the shared domain model, the error
+model and the security auto-configuration. Internal models, service-specific logic and test-only code never go there
+[X-3, S-1]. A concept that crosses a service boundary, including the one to the UI, belongs to the shared model even if
+only one service produces it. A concept used only inside one service lives in that service.
 
 ## 4. Extension points (open-closed)
 
@@ -124,8 +159,8 @@ fancier:
       *return* errors instead of throwing [E-4].
     - `SchemaChangeRule` over a `SchemaDiff` enforces additive-only evolution; migrations unlock non-additive changes
       later [E-1].
-    - `AttributeTypeHandler` (validate, convert, map from store) keyed by type id; the type travels as a string on the
-      wire [E-2].
+    - `AttributeTypeHandler` (validate, convert, map from store) keyed by type id; the type travels as a string in the
+      shared model [E-2].
     - `FilterTranslator` / operator translators for query filters [E-3]; `ExceptionMapper` for error handling [E-7].
 - **Frontend:** an `InjectionToken` multi-provider registry (e.g. `ATTRIBUTE_TYPE_HANDLERS`, error message templates),
   rendered via `NgComponentOutlet` instead of `@switch` on enums.
@@ -142,8 +177,8 @@ dependency rules):
 
 ```
 src/app/
-├── core/api/          HTTP clients + (generated) DTOs, interceptors        ← only place using HttpClient
-├── core/domain/       domain models + DTO↔model mappers, stores (signals)
+├── core/api/          HTTP clients (speak the domain model), interceptors  ← only place using HttpClient
+├── core/domain/       domain model (= shared model, generated), stores (signals)
 ├── core/auth/         AuthPort + implementations
 ├── common/ui/         design-system primitives (form-field, data-table, paginator, resource-state, …)
 ├── features/public/   anonymous views
@@ -154,11 +189,13 @@ src/app/
 **Dependency direction:** `features → core, common/ui`; `common/ui → theme` only. `common` and `core` never import from
 `features` [L-9]; features don't import each other. Where shared UI needs feature behaviour, inject an abstract port.
 
-- **Components** render and delegate. Mapping, parsing and business rules live in tested mappers/services (
-  `EntryFormMapper`) [L-12].
-- **HTTP** only in clients, with `HttpParams` (never string-interpolated URLs) [L-10]; DTOs come from the services'
-  OpenAPI specs, not hand-written copies [X-1]. Domain models are non-optional where the backend guarantees a
-  value [L-11].
+- **Domain model**: the frontend uses the backend's shared domain model as its own domain model. It is generated from the
+  services' OpenAPI specs, not hand-written, and clients send and receive it directly. There is no second DTO/AO layer
+  next to it [X-1, L-11]. Fields are non-optional where the backend guarantees a value.
+- **Components** render and delegate. Mapping, parsing and business rules live in tested mappers/services. Where the domain
+  model doesn't fit a view (form values, graph nodes), the feature uses its own shape, mapped from and to the domain
+  model in such a mapper (`EntryFormMapper`) [L-12]. Elsewhere components use the domain model directly.
+- **HTTP** only in clients, with `HttpParams` (never string-interpolated URLs) [L-10].
 - **State**: signals; update immutably via `set`/`update` with new objects — no in-place mutation of resource
   values [C-21]. One store per resource with explicit `reload()` instead of ad-hoc caches.
 - **Angular style**: standalone components, `inject()`, `input()/output()`, typed reactive forms, functional
@@ -190,10 +227,12 @@ src/app/
 ## 8. Checklist before finishing a change
 
 - [ ] Is this the simplest solution that keeps the layers clean? Could a new contributor follow it in one read?
+- [ ] Services and the UI exchange the shared domain model, with no custom DTOs. An internal model exists only where it
+  earns its mapping (store representation, different shape, controlled data).
 - [ ] No framework, driver, PO or HTTP type crosses a layer boundary; no feature import from `common`/`core`.
 - [ ] Growing sets extended by a new implementation, not by a new branch.
 - [ ] Server-owned fields cannot be set by clients; inputs are validated and bounded; errors are 4xx with message codes.
-- [ ] Schema/wire changes are additive-only and backwards-compatible.
+- [ ] Schema and shared-model changes are additive-only and backwards-compatible.
 - [ ] Tests added (unit for logic, IT for contract); no test code in `src/main`.
 - [ ] No new instance of a pattern listed in `doc/analysis/architecture.md`; if one was touched, it was fixed or left no
   worse.
