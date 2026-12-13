@@ -2,7 +2,6 @@ package net.fvogel.chronos.data.dev;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.annotation.Profile;
 import org.springframework.context.event.EventListener;
@@ -10,16 +9,24 @@ import org.springframework.data.neo4j.core.Neo4jClient;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 
-@Profile({"test", "test-data"})
+/**
+ * Seeds an empty local database with test data on startup (profile {@code test-data}, used by docker-compose).
+ * Integration tests seed their container themselves.
+ */
+@Profile("test-data")
 @Component
 public class TestDataManager {
 
     private static final Logger logger = LoggerFactory.getLogger(TestDataManager.class);
 
-    @Autowired
-    private Neo4jClient neo4jClient;
+    private final Neo4jClient neo4jClient;
+
+    public TestDataManager(Neo4jClient neo4jClient) {
+        this.neo4jClient = neo4jClient;
+    }
 
     @EventListener(ApplicationReadyEvent.class)
     public void importTestData() throws InterruptedException, IOException {
@@ -33,14 +40,9 @@ public class TestDataManager {
         } else {
             logger.info("Database already contained {} entries, no test data imported", count);
         }
-
     }
 
-    public void clearAll() throws IOException {
-        run("/testdata/cleanup.cql");
-    }
-
-    public long getDatabaseCount() {
+    private long getDatabaseCount() {
         return neo4jClient.query("MATCH (n) RETURN count(n) AS c")
                 .fetchAs(Long.class)
                 .one()
@@ -48,15 +50,8 @@ public class TestDataManager {
     }
 
     private void run(String script) throws IOException {
-        String cypher = new String(
-                getClass().getResourceAsStream(script).readAllBytes()
-        );
-        for (String statement : cypher.split(";")) {
-            String query = statement.trim();
-            if (!query.isEmpty()) {
-                neo4jClient.query(query).run();
-            }
-        }
+        String cypher = new String(getClass().getResourceAsStream(script).readAllBytes(), StandardCharsets.UTF_8);
+        neo4jClient.query(cypher).run();
     }
 
     private void waitForDatabase() throws InterruptedException {

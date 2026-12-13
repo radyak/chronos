@@ -27,14 +27,83 @@
         <module>chronos-wiki-service</module>
     </modules>
 
+    <properties>
+        <java.version>17</java.version>
+        <springdoc.version>2.8.17</springdoc.version>
+        <jacoco.version>0.8.14</jacoco.version>
+    </properties>
+
     <dependencyManagement>
         <dependencies>
             <dependency>
+                <groupId>net.fvogel</groupId>
+                <artifactId>chronos-commons</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
                 <groupId>org.springdoc</groupId>
                 <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
-                <version>2.2.0</version>
+                <version>${springdoc.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <!-- Services declare this plugin; commons stays a plain library jar -->
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                    <configuration>
+                        <excludes>
+                            <exclude>
+                                <groupId>org.projectlombok</groupId>
+                                <artifactId>lombok</artifactId>
+                            </exclude>
+                        </excludes>
+                    </configuration>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+
+        <plugins>
+            <plugin>
+                <groupId>org.jacoco</groupId>
+                <artifactId>jacoco-maven-plugin</artifactId>
+                <version>${jacoco.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>prepare-agent</goal>
+                        </goals>
+                    </execution>
+                    <execution>
+                        <id>report</id>
+                        <phase>test</phase>
+                        <goals>
+                            <goal>report</goal>
+                        </goals>
+                    </execution>
+                </executions>
+                <configuration>
+                    <excludes>
+                        <exclude>**/NoSecurityConfig.class</exclude>
+                        <exclude>**/TestDataManager.class</exclude>
+                    </excludes>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <profiles>
+        <!-- Redirects build output so that container and host builds don't collide -->
+        <profile>
+            <id>inContainer</id>
+            <build>
+                <directory>target/inContainer</directory>
+            </build>
+        </profile>
+    </profiles>
 
 </project>

@@ -3,10 +3,7 @@ package net.fvogel.chronos.data.it.mesh;
 import net.fvogel.chronos.data.model.query.ConditionOperator;
 import net.fvogel.chronos.data.testutils.BaseIntegrationTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
-import org.testcontainers.containers.Neo4jContainer;
-import org.testcontainers.junit.jupiter.Container;
 
 import java.util.List;
 
@@ -22,10 +19,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 public class DataApiMeshFilteringIntegrationTest extends BaseIntegrationTest {
-
-    @Container
-    @ServiceConnection
-    public static final Neo4jContainer<?> neo4j = new Neo4jContainer<>("neo4j:5");
 
     @Test
     void searchMeshWithFilterParamReturnsMatchingEntry() throws Exception {

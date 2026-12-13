@@ -7,9 +7,6 @@ import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
-import org.testcontainers.containers.Neo4jContainer;
-import org.testcontainers.junit.jupiter.Container;
 
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -18,10 +15,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @ExtendWith(MockitoExtension.class)
 public class AdminDataApiUniqueCheckIntegrationTest extends BaseIntegrationTest {
-
-    @Container
-    @ServiceConnection
-    public static final Neo4jContainer<?> neo4j = new Neo4jContainer<>("neo4j:5");
 
     @Test
     void canCertifyUniquenessForAnExistingEntryKey() throws Exception {

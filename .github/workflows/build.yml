@@ -37,10 +37,11 @@ jobs:
           cache: npm
           cache-dependency-path: ./chronos-frontend/package-lock.json
 
-      - name: Install & build
+      - name: Install, test & build
         run: |
           cd ./chronos-frontend
           npm ci
+          npm test -- --watch=false
           npm run build
 
       - uses: actions/upload-artifact@v4

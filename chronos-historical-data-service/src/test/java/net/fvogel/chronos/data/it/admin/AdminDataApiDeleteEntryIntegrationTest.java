@@ -3,10 +3,7 @@ package net.fvogel.chronos.data.it.admin;
 import net.fvogel.chronos.data.testutils.BaseIntegrationTest;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
-import org.testcontainers.containers.Neo4jContainer;
-import org.testcontainers.junit.jupiter.Container;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -14,10 +11,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 
 public class AdminDataApiDeleteEntryIntegrationTest extends BaseIntegrationTest {
-
-    @Container
-    @ServiceConnection
-    public static final Neo4jContainer<?> neo4j = new Neo4jContainer<>("neo4j:5");
 
     @Test
     void canDeleteEntry() throws Exception {

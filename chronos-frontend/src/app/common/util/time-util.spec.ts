@@ -2,7 +2,7 @@ import {TimeUtil} from "./time-util";
 
 describe('TimeUtil', () => {
 
-  fdescribe('find the earliest Date', () => {
+  describe('find the earliest Date', () => {
 
     it('from several distinct values', () => {
       const dates: Array<Date> = [
@@ -35,7 +35,7 @@ describe('TimeUtil', () => {
 
   });
 
-  fdescribe('gets year for a date', () => {
+  describe('gets year for a date', () => {
 
     it('for dates AD', () => {
       expect(TimeUtil.getDateForYear(25).toISOString()).toMatch(/0025-01-01T.*/);

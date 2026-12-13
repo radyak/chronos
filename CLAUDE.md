@@ -75,7 +75,7 @@ npm ci
 npm run build            # production build into dist/chronos-frontend
 npm run start:dev        # dev server, dev auth mode
 npm run start:mock       # mocked auth + proxy.conf.json
-npm test                 # Karma/Jasmine
+npm test                 # Vitest via @angular/build:unit-test (watch mode; CI: npm test -- --watch=false)
 ```
 
 Full local cluster (gateway on <http://localhost:5000>, Neo4j browser on 7474, adminer on 7000):
@@ -84,6 +84,7 @@ Full local cluster (gateway on <http://localhost:5000>, Neo4j browser on 7474, a
 docker-compose up -d                 # all services, hot-reloaded from the mounted source tree
 docker-compose up -d data-db         # just Neo4j, when running HDS from the IDE
 bash dev/scripts/cleanup.sh          # remove target/ dirs (uses sudo; container-written files)
+docker exec -i data-db cypher-shell -u neo4j -p password < dev/scripts/neo4j-clear.cql   # empty the dev Neo4j
 ```
 
 API docs per service: `/v3/api-docs`, `/swagger-ui/index.html`. Ready-made requests live in `dev/requests/*.http`.
@@ -103,7 +104,7 @@ API docs per service: `/v3/api-docs`, `/swagger-ui/index.html`. Ready-made reque
   - `dev-*` (git-ignored)
   - `inContainer` is a *Maven* profile that redirects `target/` so container and host builds don't collide.
 - **SDS DB migrations are Liquibase, never `ddl-auto`** (`ddl-auto=validate` in production config). The generation procedure — run with `prepare-migration`, then `mvn liquibase:generateChangeLog`, review, commit under `src/main/resources/db/changelogs/` — is documented in `chronos-schema-definition-service/README.md`.
-- **Testing.** Integration tests extend a per-service `BaseIntegrationTest` (MockMvc + `TestJwtGenerator` + `TestDataManager` seeding/cleanup). HDS ITs spin up a **Neo4j Testcontainer** per test class (`@Container @ServiceConnection`) and mock `SchemaClient` with fixtures from `src/test/resources/mock-responses/`, i.e. HDS tests never need SDS running. JaCoCo runs in the `test` phase for every backend module.
+- **Testing.** Integration tests extend a per-service `BaseIntegrationTest` (MockMvc + `TestJwtGenerator`). HDS and SDS ITs run against the real store type: one **Testcontainer per JVM** (Neo4j resp. Postgres, same image as `docker-compose.yaml`, `@ServiceConnection` on a static field started in the base class), shared by all IT classes through one cached Spring context — subclasses must not add profiles, bean overrides or containers. SDS runs Liquibase with `ddl-auto=validate` as in production; test config lives in `application-test.properties` so the main `application.properties` still applies. HDS mocks `SchemaClient` once in the base class (stubbed per test with fixtures from `src/test/resources/mock-responses/`), i.e. HDS tests never need SDS running. Every service has an `/v3/api-docs` smoke IT. JaCoCo runs in the `test` phase for every backend module (configured once in the root POM).
 - **CI/CD.** `.github/workflows/build.yml` builds frontend and backend, then builds one Docker image per service (`radyak/<service>`); images are pushed to Docker Hub **only on a GitHub release** (secret `DOCKERHUB_TOKEN`).
 
 ## Conventions

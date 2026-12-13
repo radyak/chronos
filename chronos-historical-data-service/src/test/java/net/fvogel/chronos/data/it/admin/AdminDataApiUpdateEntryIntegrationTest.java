@@ -1,6 +1,5 @@
 package net.fvogel.chronos.data.it.admin;
 
-import net.fvogel.chronos.data.client.SchemaClient;
 import net.fvogel.chronos.data.model.internal.Entry;
 import net.fvogel.chronos.data.testutils.BaseIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
@@ -9,12 +8,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.testcontainers.containers.Neo4jContainer;
-import org.testcontainers.junit.jupiter.Container;
 
 import java.time.LocalDate;
 import java.util.Set;
@@ -30,15 +24,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 
 @ExtendWith(MockitoExtension.class)
-@ActiveProfiles("debug")
 public class AdminDataApiUpdateEntryIntegrationTest extends BaseIntegrationTest {
-
-    @Container
-    @ServiceConnection
-    public static final Neo4jContainer<?> neo4j = new Neo4jContainer<>("neo4j:5");
-
-    @MockitoBean
-    SchemaClient schemaClient;
 
     @BeforeEach
     public void setUp() {

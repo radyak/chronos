@@ -2,10 +2,7 @@ package net.fvogel.chronos.data.it.mesh;
 
 import net.fvogel.chronos.data.testutils.BaseIntegrationTest;
 import org.junit.jupiter.api.Test;
-import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.http.MediaType;
-import org.testcontainers.containers.Neo4jContainer;
-import org.testcontainers.junit.jupiter.Container;
 
 import static net.fvogel.chronos.data.model.query.ConditionOperator.EQUAL;
 import static net.fvogel.chronos.data.testutils.DataApiRequestMatcher.toExactlyContainKeys;
@@ -16,10 +13,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 public class DataApiMeshRelationsIntegrationTest extends BaseIntegrationTest {
-
-    @Container
-    @ServiceConnection
-    public static final Neo4jContainer<?> neo4j = new Neo4jContainer<>("neo4j:5");
 
     @Test
     void searchMeshWithoutRelationsReturnsNoRelations() throws Exception {

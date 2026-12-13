@@ -28,13 +28,19 @@ Recorded as ADRs in [`doc/adr/`](../adr) ([DOC-3]).
 
 ## 1. Safety net and platform
 
-- [ ] [T-4] Frontend: Vitest via `@angular/build:unit-test`, delete the boilerplate specs and `fdescribe`, run in CI.
-  Align the Node version ([D-4]).
-- [ ] [T-1] SDS: Postgres Testcontainer with Liquibase on and `ddl-auto=validate`. Fix the [C-18] gaps it surfaces.
-- [ ] [T-2] HDS: one pinned, shared Neo4j container; mocks declared once; `TestDataManager` moved to `src/test`.
-- [ ] [B-3] [B-4] [B-5] HDS inherits the root POM; plugins, properties and the `inContainer` profile defined once;
-  one Testcontainers BOM.
-- [ ] [B-2] `/v3/api-docs` smoke IT per service; springdoc managed in the root only.
+- [x] [T-4] Frontend: Vitest via `@angular/build:unit-test`; 18 boilerplate specs and the `fdescribe`s removed; tests
+  run in CI. Node was already 24 in CI ([D-4] part).
+- [x] [T-1] SDS: Postgres Testcontainer with Liquibase on and `ddl-auto=validate`, no `enable_lazy_load_no_trans`.
+  No [C-18] gap surfaced as a failure, so [C-18] stays open in section 3.
+- [x] [T-2] HDS: one pinned, shared Neo4j container and Spring context (HDS suite 2:21 → 0:30 min); `SchemaClient`
+  mocked once; per-test seeding in `src/test` (`TestDatabase`). The main `TestDataManager` stays for the dev
+  `test-data` profile only; `cleanup.cql` became the batched `dev/scripts/neo4j-clear.cql` for the local dev DB.
+  Containers are singletons started in a static block, not `@Testcontainers`/`@Container`: those stop the
+  container after each class while the cached context keeps its port, which broke the second IT class.
+- [x] [B-3] [B-4] [B-5] HDS inherits the root POM; `java.version`, JaCoCo, the Boot plugin config and the
+  `inContainer` profile defined once; Testcontainers from the Boot BOM. Starters that commons already brings stay
+  declared in the services on purpose: [X-3] will make commons dependency-light.
+- [x] [B-2] springdoc 2.8.17, managed in the root only; `/v3/api-docs` smoke IT per service (2.2.0 returned 500).
 - [ ] [B-1] [B-2] [B-5] Spring Boot 4 and Java 25 (ADR 0005): Jackson 3, Boot-4 lines of springdoc and Testcontainers,
   `java.version` once in the root, Dockerfiles and CI.
 
@@ -76,7 +82,8 @@ Frontend
 - [ ] [L-7] [E-7] Framework-free exceptions; one advice per service plus `ExceptionMapper` beans.
 - [ ] [E-5] `SchemaDefinitionRule` beans instead of `UniqueValidator`, including the missing checks.
 - [ ] [E-6] One attribute-definition PO base and one mapper.
-- [ ] [C-15] [C-16] [C-17] JPA mapping fixes, Spring `@Transactional`, cache the shared model, `allowedValues` storage.
+- [ ] [C-15] [C-16] [C-17] [C-18] JPA mapping fixes, Spring `@Transactional`, cache the shared model, `allowedValues`
+  storage, changelog defaults and unique constraints.
 - [ ] [L-8] [M-4] Misplaced dependencies; constructor injection in the touched classes.
 
 ## 4. HDS restructuring
