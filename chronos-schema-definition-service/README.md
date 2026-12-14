@@ -15,11 +15,16 @@ Set some properties, such as log levels, for debugging.
 
 #### `test-security`
 
-Activates components and configs to generate and validate JWTs locally & for tests.
+Activates components and configs to generate and validate JWTs locally & for tests. The key pair is generated on every
+start; a user and an admin token are logged at startup and are valid for that run only.
+
+The profiles `no-security`, `test-security` and `test` require `APP_DEV_MODE=true` (see `DevModeGuard` in
+`chronos-commons`); `mvn spring-boot:run` sets it.
 
 #### `in-memory-persistence`
 
-Sets up and connects to an in-memory H2 database.
+Sets up and connects to an in-memory H2 database. H2 is not part of the repackaged jar, so the profile only works with
+`mvn spring-boot:run` or from the IDE.
 
 #### `local-persistence`
 
@@ -45,9 +50,8 @@ The procedure is based on letting the Liquibase Maven plugin compare a locally r
 current set of changelogs:
 
 1. Implement changes to JPA entities as needed.
-1. Start a local Postgres DB with Docker - see
-    * `chronos-sds` in `docker-compose.dev.yaml`
-    * `application-local-persistence.properties`
+1. Start a local Postgres DB with Docker: `docker-compose up -d schema-db`. The Liquibase plugin in `pom.xml` uses its
+   local-dev credentials by default (override with `-Dliquibase.url`, `-Dliquibase.username`, `-Dliquibase.password`)
 1. Start the application with profile _prepare-migration_ - this should let Hibernate try to update the local DB schema
    on its own.
 1. Update `diffChangeLogFile` in `pom.xml` to the latest changelog

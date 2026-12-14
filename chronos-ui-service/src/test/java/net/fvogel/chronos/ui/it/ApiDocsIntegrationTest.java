@@ -14,7 +14,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * Smoke test: the service starts and its OpenAPI spec renders. It is the source for the generated frontend domain
  * model.
  */
-@SpringBootTest(properties = "app.auth.issuer=https://auth.example.test/realms/test")
+@SpringBootTest(properties = {
+        "app.auth.issuer=https://auth.example.test/realms/test",
+        "springdoc.api-docs.enabled=true"
+})
 @AutoConfigureMockMvc
 class ApiDocsIntegrationTest {
 

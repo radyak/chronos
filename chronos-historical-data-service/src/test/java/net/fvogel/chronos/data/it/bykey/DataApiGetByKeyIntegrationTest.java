@@ -17,6 +17,14 @@ public class DataApiGetByKeyIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void authenticatedUserCanGetDataByKey() throws Exception {
+        mvc.perform(MockMvcRequestBuilders.get("/api/data/vespasian")
+                        .header("Authorization", authHeader("user")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.attributes.name").value("Titus Flavius Vespasianus"));
+    }
+
+    @Test
     void getDataThrowsNotFoundForUnknownKey() throws Exception {
         mvc.perform(MockMvcRequestBuilders.get("/api/data/unknown"))
                 .andExpect(status().isNotFound());

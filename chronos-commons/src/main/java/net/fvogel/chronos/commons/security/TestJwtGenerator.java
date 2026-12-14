@@ -1,9 +1,5 @@
 package net.fvogel.chronos.commons.security;
 
-import jakarta.annotation.PostConstruct;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -11,37 +7,33 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Component;
 
+import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.Set;
 
 /**
- * Generates JWTs for development and tests, encoded/signed by dev JWT encoder (using own public/private key pair;
- * see TestSecurityConfig).
+ * Generates JWTs for development and tests, signed with the key pair of {@link TestSecurityConfig}.
  */
 @Component
 @Profile({"test", "test-security"})
 public class TestJwtGenerator {
 
-    Logger logger = LoggerFactory.getLogger(TestJwtGenerator.class);
+    /** Long enough for a working day of local development; the key pair is gone after a restart anyway. */
+    static final Duration VALIDITY = Duration.ofHours(12);
 
-    @Value("${app.auth.admin-role}")
-    String adminRole;
+    private final JwtEncoder jwtEncoder;
+    private final String clientId;
+    private final String principleAttribute;
 
-    @Value("${app.auth.client-id}")
-    String clientId;
-
-    @Value("${app.auth.principle-attribute}")
-    String principleAttribute;
-
-    @Autowired
-    JwtEncoder jwtEncoder;
-
-    @PostConstruct
-    public void postConstruct() {
-        logger.info("JWT for 'user' without any roles: {}", generateJWT("user"));
-        logger.info("JWT for 'admin-user' with role '{}': {}", adminRole, generateJWT("role-user", Set.of(adminRole)));
+    public TestJwtGenerator(
+            JwtEncoder jwtEncoder,
+            @Value("${app.auth.client-id}") String clientId,
+            @Value("${app.auth.principle-attribute}") String principleAttribute
+    ) {
+        this.jwtEncoder = jwtEncoder;
+        this.clientId = clientId;
+        this.principleAttribute = principleAttribute;
     }
 
     public String generateJWT(String userName) {
@@ -50,20 +42,12 @@ public class TestJwtGenerator {
 
     public String generateJWT(String userName, Set<String> roles) {
         var now = Instant.now();
-        // ~100 years valid
-        var exp = now.plusSeconds((long) 60 * 60 * 24 * 365 * 100);
-
-        var resourceAccess = new HashMap<String, Map<String, Set<String>>>();
-        var clientProperties = new HashMap<String, Set<String>>();
-        clientProperties.put("roles", roles);
-        resourceAccess.put(clientId, clientProperties);
-
         var claims = JwtClaimsSet.builder()
                 .issuer("localhost")
                 .subject(userName)
                 .issuedAt(now)
-                .expiresAt(exp)
-                .claim("resource_access", resourceAccess)
+                .expiresAt(now.plus(VALIDITY))
+                .claim("resource_access", Map.of(clientId, Map.of("roles", roles)))
                 .claim(principleAttribute, userName)
                 .build();
 

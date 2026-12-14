@@ -9,7 +9,7 @@ providers:
 
 api:
   dashboard: true
-  insecure: true   # disable in production
+  insecure: false
 
 log:
   level: INFO

@@ -30,6 +30,7 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: dev-security,test-data,debug
       PORT: 8010
+      APP_API_DOCS_ENABLED: "true"
       APP_OAUTH_ISSUER: http://auth.localhost:7020
       APP_GDP_HOST: data-db
       APP_GDB_USERNAME: neo4j
@@ -65,6 +66,7 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: dev-security,test-data,debug
       PORT: 8090
+      APP_API_DOCS_ENABLED: "true"
       APP_OAUTH_ISSUER: http://auth.localhost:7020
       APP_DB_HOST: schema-db
       APP_DB_USER: schema-db-user
@@ -102,6 +104,7 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: dev-security,debug
       PORT: 8050
+      APP_API_DOCS_ENABLED: "true"
       APP_OAUTH_ISSUER: http://auth.localhost:7020
       APP_OAUTH_ADMIN_ROLE: chronos_client_admin
 
@@ -119,6 +122,7 @@ services:
     environment:
       SPRING_PROFILES_ACTIVE: debug
       PORT: 8040
+      APP_API_DOCS_ENABLED: "true"
       APP_OAUTH_ISSUER: http://auth.localhost:7020
 
   ui:

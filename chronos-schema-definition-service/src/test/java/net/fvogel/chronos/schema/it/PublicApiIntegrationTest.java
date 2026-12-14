@@ -37,6 +37,14 @@ public class PublicApiIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void authenticatedUserCanGetSingleType() throws Exception {
+        mvc.perform(get("/api/schema/{key}", "Territory")
+                        .header("Authorization", authHeader("user")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.meta.base").value("Territory"));
+    }
+
+    @Test
     void cannotGetUnknownType() throws Exception {
         mvc.perform(get("/api/schema/{key}", "Dynasty"))
                 .andExpect(status().isNotFound());

@@ -65,6 +65,10 @@ public class RestExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(err);
     }
 
+    /**
+     * The exception's message is never returned: it is written by the JSON parser and exposes internal class and
+     * package names.
+     */
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<ErrorResponse> handleJsonParsingError(HttpMessageNotReadableException ex, HttpServletRequest req) {
         logger.debug("Encountered invalid body: {}", ex.getMessage(), ex);
@@ -72,7 +76,7 @@ public class RestExceptionHandler {
                 LocalDateTime.now(),
                 HttpStatus.BAD_REQUEST.value(),
                 HttpStatus.BAD_REQUEST.getReasonPhrase(),
-                ex.getMessage() != null ? ex.getMessage() : "Received invalid body",
+                "Received invalid body",
                 req.getRequestURI()
         );
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(err);

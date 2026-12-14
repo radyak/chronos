@@ -21,11 +21,15 @@ import org.springframework.stereotype.Service;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.regex.Pattern;
 
 @Service
 public class WikipediaService {
 
     private static final Logger logger = LoggerFactory.getLogger(WikipediaService.class);
+
+    /** A Wikidata item id, e.g. {@code Q1234}. */
+    private static final Pattern QID_PATTERN = Pattern.compile("^Q\\d+$");
 
     private final WikipediaApiClient apiClient;
 
@@ -71,7 +75,7 @@ public class WikipediaService {
     @Cacheable(CachingConfig.CACHE_NAME_WIKI_ARTICLE)
     public WikipediaArticleSummary findWikipediaSummaryByQid(String qid, SupportedLanguage lang) {
         logger.debug("Loading for ID " + qid + ", lang " + lang);
-        if (qid == null || !qid.startsWith("Q")) {
+        if (qid == null || !QID_PATTERN.matcher(qid).matches()) {
             throw new InvalidParameterException();
         }
         if (lang == null) {

@@ -6,15 +6,34 @@ import net.fvogel.chronos.wiki.dto.getentities.WikipediaEntityResultDto;
 import net.fvogel.chronos.wiki.dto.search.WikipediaSearchResultDto;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.util.UriComponentsBuilder;
 
+import java.net.URI;
+import java.util.Map;
+import java.util.Optional;
+
+/**
+ * Client for the Wikipedia and Wikidata APIs.
+ * <p>
+ * User input only enters the URIs as URI variables, which are fully encoded: a title like {@code a&prop=x} stays one
+ * parameter value instead of adding parameters to the call.
+ */
 @Service
 public class WikipediaApiClient {
 
+    private static final String USER_AGENT = "Chronos/0.0";
+    private static final String WIKIPEDIA_API = "https://{lang}.wikipedia.org/w/api.php";
+    private static final String WIKIDATA_API = "https://www.wikidata.org/w/api.php";
+
     private final RestClient restClient;
-    private final String UserAgent = "Chronos/0.0";
 
     public WikipediaApiClient() {
-        this.restClient = RestClient.create();
+        this(RestClient.builder());
+    }
+
+    /** For tests, to bind a mock server to the builder. */
+    WikipediaApiClient(RestClient.Builder restClientBuilder) {
+        this.restClient = restClientBuilder.build();
     }
 
 
@@ -27,21 +46,18 @@ public class WikipediaApiClient {
      * @return The search result DTO of wikipedia articles
      */
     public WikipediaSearchResultDto searchWikipediaArticleInfos(String title, SupportedLanguage lang, Integer resultOffset) {
-        String uri = "https://" + lang + ".wikipedia.org/w/api.php?"
-                + "action=query"
-                + "&generator=search"
-                + "&gsrsearch=" + title
-                + "&format=json"
-                + "&exlimit=1"
-                + "&prop=pageimages|info|pageprops";
-        if (resultOffset != null && resultOffset > 0) {
-            uri += "&gsroffset=" + resultOffset;
-        }
-        return this.restClient.get()
-                .uri(uri)
-                .header("User-Agent", UserAgent)
-                .retrieve()
-                .body(WikipediaSearchResultDto.class);
+        URI uri = UriComponentsBuilder.fromUriString(WIKIPEDIA_API)
+                .queryParam("action", "query")
+                .queryParam("generator", "search")
+                .queryParam("gsrsearch", "{title}")
+                .queryParam("format", "json")
+                .queryParam("exlimit", "1")
+                .queryParam("prop", "pageimages|info|pageprops")
+                .queryParamIfPresent("gsroffset", Optional.ofNullable(resultOffset).filter(offset -> offset > 0))
+                .encode()
+                .buildAndExpand(Map.of("lang", lang, "title", title))
+                .toUri();
+        return get(uri, WikipediaSearchResultDto.class);
     }
 
 
@@ -53,18 +69,16 @@ public class WikipediaApiClient {
      * @return The found entity
      */
     public WikipediaEntityResultDto getEntityByQid(String qid, SupportedLanguage lang) {
-        String uri = "https://www.wikidata.org/w/api.php?"
-                + "action=wbgetentities"
-                + "&prop=sitelinks"
-                + "&format=json"
-                + "&ids=" + qid
-                + "&sitefilter=" + lang + "wiki";
-
-        return this.restClient.get()
-                .uri(uri)
-                .header("User-Agent", UserAgent)
-                .retrieve()
-                .body(WikipediaEntityResultDto.class);
+        URI uri = UriComponentsBuilder.fromUriString(WIKIDATA_API)
+                .queryParam("action", "wbgetentities")
+                .queryParam("prop", "sitelinks")
+                .queryParam("format", "json")
+                .queryParam("ids", "{qid}")
+                .queryParam("sitefilter", "{lang}wiki")
+                .encode()
+                .buildAndExpand(Map.of("qid", qid, "lang", lang))
+                .toUri();
+        return get(uri, WikipediaEntityResultDto.class);
     }
 
 
@@ -76,22 +90,28 @@ public class WikipediaApiClient {
      * @return The query result
      */
     public WikipediaQueryResultDto queryWikipediaArticleByTitle(String title, SupportedLanguage lang) {
-        String uri = "https://" + lang + ".wikipedia.org/w/api.php?"
-                + "action=query"
-                + "&prop=extracts|pageimages|info"
-                + "&inprop=url"
-                + "&exsentences=10"
-                + "&exlimit=1"
-                + "&explaintext=1"
-                + "&format=json"
-                + "&pithumbsize=300"
-                + "&titles=" + title;
+        URI uri = UriComponentsBuilder.fromUriString(WIKIPEDIA_API)
+                .queryParam("action", "query")
+                .queryParam("prop", "extracts|pageimages|info")
+                .queryParam("inprop", "url")
+                .queryParam("exsentences", "10")
+                .queryParam("exlimit", "1")
+                .queryParam("explaintext", "1")
+                .queryParam("format", "json")
+                .queryParam("pithumbsize", "300")
+                .queryParam("titles", "{title}")
+                .encode()
+                .buildAndExpand(Map.of("lang", lang, "title", title))
+                .toUri();
+        return get(uri, WikipediaQueryResultDto.class);
+    }
 
+    private <T> T get(URI uri, Class<T> responseType) {
         return this.restClient.get()
                 .uri(uri)
-                .header("User-Agent", UserAgent)
+                .header("User-Agent", USER_AGENT)
                 .retrieve()
-                .body(WikipediaQueryResultDto.class);
+                .body(responseType);
     }
 
 }

@@ -34,7 +34,7 @@ public class SecurityConfig {
         http.authorizeHttpRequests(
                 httpRequests -> httpRequests
                         .requestMatchers("/api/data/admin/**").hasRole(adminRole)
-                        .anyRequest().anonymous()
+                        .anyRequest().permitAll()
         );
 
         // Stateless session mgmt

@@ -24,7 +24,7 @@ public class NoSecurityConfig {
         http.cors(Customizer.withDefaults());
         http.csrf(AbstractHttpConfigurer::disable);
         http.authorizeHttpRequests(
-                httpRequests -> httpRequests.anyRequest().anonymous()
+                httpRequests -> httpRequests.anyRequest().permitAll()
         );
         http.headers(httpSecurityHeadersConfigurer -> httpSecurityHeadersConfigurer.frameOptions(frameOptionsConfig -> frameOptionsConfig.disable()));
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));

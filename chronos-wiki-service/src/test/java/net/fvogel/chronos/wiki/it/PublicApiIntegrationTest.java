@@ -5,6 +5,8 @@ import net.fvogel.chronos.wiki.client.WikipediaApiClient;
 import net.fvogel.chronos.wiki.testutils.BaseIntegrationTest;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mockito;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
@@ -48,9 +50,22 @@ public class PublicApiIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
-    void cannotGetWikipediaSummaryWithInvalidId() throws Exception {
+    void authenticatedUserCanGetWikipediaSummaryById() throws Exception {
+        // GIVEN
+        when(wikipediaApiClient.getEntityByQid(eq("Q1234"), eq(SupportedLanguage.EN))).thenReturn(defaultWikipediaEntityResultDto());
+        when(wikipediaApiClient.queryWikipediaArticleByTitle(eq("Otho"), eq(SupportedLanguage.EN))).thenReturn(defaultWikipediaQueryResultDto());
+
         // WHEN
-        mvc.perform(get("/api/wiki/articles/{id}", "1234")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/wiki/articles/{id}", "Q1234").header("Authorization", authHeader("user")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Otho"));
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"1234", "Q", "Q12a", "Q1&ids=Q2", "q1234"})
+    void cannotGetWikipediaSummaryWithInvalidId(String id) throws Exception {
+        // WHEN
+        mvc.perform(get("/api/wiki/articles/{id}", id)).andExpect(status().isBadRequest());
 
         // THEN
         verifyNoInteractions(wikipediaApiClient);

@@ -28,7 +28,7 @@ public class SecurityConfig {
         http.authorizeHttpRequests(
                 httpRequests -> httpRequests
                         .requestMatchers("/api/wiki/admin/**").hasRole(adminRole)
-                        .anyRequest().anonymous()
+                        .anyRequest().permitAll()
         );
         http.sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
         http.oauth2ResourceServer(oauth2ResourceServer -> oauth2ResourceServer

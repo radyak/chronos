@@ -41,7 +41,7 @@ Quasi-microservices behind a Traefik gateway; every backend is an independent Sp
 | `chronos-historical-data-service` (HDS) | 8010 | `/api/data` — entries & relations, list/mesh queries, validation against the schema | Neo4j (Cypher-DSL) |
 | `chronos-wiki-service` | 8050 | `/api/wiki` — Wikipedia/Wikidata lookup & summaries | none (cached) |
 | `chronos-ui-service` | 8040 | `/api/ui` — public web app config (`app-config.json`) and jumbotron images | filesystem |
-| `chronos-commons` | — | shared domain model (lingua franca; today only `model.schema.*`), error handling, JWT auth converter, test JWT support | — |
+| `chronos-commons` | — | shared domain model (lingua franca; today only `model.schema.*`), error handling, JWT auth converter, dev/test JWT support and `DevModeGuard` | — |
 | `chronos-dev-auth` | 7020 | mock OAuth2 server for local dev only | — |
 
 Key flows:
@@ -49,7 +49,7 @@ Key flows:
 - **Schema drives data.** HDS holds *no* compiled entity classes: an `Entry` is `labels` + `Map<String,Object> attributes` + `_meta`. On create/update, `ValidationService` fetches the type from SDS via `SchemaClient`, merges type attributes with the schema's `defaultAttributes`, and applies every `ValidationRule` bean. **Adding a constraint = adding a `@Component implements ValidationRule`** — `ValidationService` needs no change (its javadoc lists two still-missing rules: `valuePattern`, `valueRange`).
 - **Query model.** `list` = flat, filtered, sorted, paged entries. `mesh` (POST) = entries *plus* relations, returned as `RelationRecord`s that the client dedupes. `CypherService` builds statements with Neo4j Cypher-DSL; `CypherClient` runs them; `EntryMapper`/`ResultExtractor` map back to the internal model. Filters live in `model.query.*` and are mirrored 1:1 in the frontend under `common/model/data/query`.
 - **Caching.** SDS caches `allTypes`/`getTypeByKey` and evicts the whole cache on any write (`CachingConfig.CacheNames`).
-- **Security.** Standard OAuth2 Authorization Code + PKCE. The SPA is the client; every backend is a resource server. `ChronosJwtAuthConverter` (commons) reads roles from `resource_access.${app.auth.client-id}.roles` and the username from `${app.auth.principle-attribute}`. Each service protects only its own `/**/admin/**` paths; everything else is anonymous. Note the admin role default differs per service (`chronos_client_admin`, `..._schema-admin`, `..._wiki-admin`).
+- **Security.** Standard OAuth2 Authorization Code + PKCE. The SPA is the client; every backend is a resource server. `ChronosJwtAuthConverter` (commons) reads roles from `resource_access.${app.auth.client-id}.roles` and the username from `${app.auth.principle-attribute}`. Each service protects only its own `/**/admin/**` paths; everything else is `permitAll()` (not `anonymous()`, which would reject requests carrying a token). Note the admin role default differs per service (`chronos_client_admin`, `..._schema-admin`, `..._wiki-admin`).
 
 ### Frontend structure
 
@@ -87,15 +87,15 @@ bash dev/scripts/cleanup.sh          # remove target/ dirs (uses sudo; container
 docker exec -i data-db cypher-shell -u neo4j -p password < dev/scripts/neo4j-clear.cql   # empty the dev Neo4j
 ```
 
-API docs per service: `/v3/api-docs`, `/swagger-ui/index.html`. Ready-made requests live in `dev/requests/*.http`.
+API docs per service: `/v3/api-docs`, `/swagger-ui/index.html` — only served with `APP_API_DOCS_ENABLED=true` (set in `docker-compose.yaml`). Ready-made requests live in `dev/requests/*.http`.
 
 ## Operations
 
 - **Config is env-var first** (`APP_*`, `PORT`), with Spring properties as the local-dev fallback; see `doc/deployment.md` for the auth and DB variables.
-- **Spring profiles** (dev/test only):
+- **Spring profiles** (dev/test only). `no-security`, `test` and `test-security` weaken security: `DevModeGuard` (commons) refuses to start with them unless `app.dev-mode=true` (`APP_DEV_MODE`). `mvn spring-boot:run` sets it (root POM) and so do the test configs; in an IDE run configuration set it yourself; production never sets it.
   - `no-security`
   - `dev-security` (JWKS from the mock server)
-  - `test-security`/`test` (self-signed JWTs from `chronos-commons` `dev-jwt-*.key`)
+  - `test-security`/`test` (JWTs signed with a key pair generated per run; `test-security` logs a user and an admin token at startup for `dev/requests`)
   - `local-persistence`
   - `in-memory-persistence`
   - `test-data`

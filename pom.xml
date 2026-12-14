@@ -75,6 +75,12 @@
                     <groupId>org.springframework.boot</groupId>
                     <artifactId>spring-boot-maven-plugin</artifactId>
                     <configuration>
+                        <!-- spring-boot:run is a development run: allows the dev profiles (see DevModeGuard).
+                             Production runs the repackaged jar, which never sets it. -->
+                        <environmentVariables>
+                            <APP_DEV_MODE>true</APP_DEV_MODE>
+                        </environmentVariables>
+                        <!-- Devtools are left out of the repackaged jar by default -->
                         <excludes>
                             <exclude>
                                 <groupId>org.projectlombok</groupId>
