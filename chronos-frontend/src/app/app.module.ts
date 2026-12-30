@@ -12,7 +12,7 @@ import {WebAppConfigService} from "./general/webconfig/web-app-config.service";
 import {environment} from "../environments/environment";
 import { AuthService } from './general/security/auth.service';
 import { AuthServiceMock } from './general/security/auth.service.mock';
-import { adminErrorInterceptor } from './modules/admin/interceptors/admin-error.interceptor';
+import { httpErrorInterceptor } from './core/api/http-error.interceptor';
 import { NotificationsComponent } from './common/components/notifications/notifications.component';
 
 @NgModule({
@@ -56,7 +56,7 @@ import { NotificationsComponent } from './common/components/notifications/notifi
         return initializerFn();
       }),
         provideHttpClient(
-            withInterceptors([adminErrorInterceptor]),
+            withInterceptors([httpErrorInterceptor]),
             // Runs the token interceptor of OAuthModule, which is class-based
             withInterceptorsFromDi()
         )

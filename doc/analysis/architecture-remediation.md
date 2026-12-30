@@ -99,7 +99,7 @@ Frontend
   the
   form. *Not yet:* array attributes still have single-value inputs, so changing one is rejected by HDS (`IS_ARRAY`).
 - [x] [C-11] Delete dialogs return `'deleted' | 'cancelled'`; all four callers only leave or reload on `'deleted'`.
-- [x] [C-12] Functional `adminErrorInterceptor` in the root `provideHttpClient`, limited to the admin APIs;
+- [x] [C-12] Functional `httpErrorInterceptor` (`core/api`) in the root `provideHttpClient`, for all requests;
   `AuthInterceptor` deleted. `withInterceptorsFromDi()` stays, because the token interceptor of `OAuthModule` needs it.
 - [x] [C-22] Small UI defects: `setDisabledState`, negative `valueRange` limits (`parseValueRange`), backend errors on
   all

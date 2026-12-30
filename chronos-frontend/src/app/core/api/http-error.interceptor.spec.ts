@@ -2,13 +2,13 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { NotificationService } from 'src/app/common/components/notifications/notification.service';
-import { adminErrorInterceptor } from './admin-error.interceptor';
+import { httpErrorInterceptor } from './http-error.interceptor';
 
-describe('adminErrorInterceptor', () => {
+describe('httpErrorInterceptor', () => {
 
   function failingGet(url: string, status: number): { notifications: string[], errorStatus?: number } {
     TestBed.configureTestingModule({
-      providers: [provideHttpClient(withInterceptors([adminErrorInterceptor])), provideHttpClientTesting()]
+      providers: [provideHttpClient(withInterceptors([httpErrorInterceptor])), provideHttpClientTesting()]
     });
     let errorStatus: number | undefined;
     TestBed.inject(HttpClient).get(url).subscribe({ error: err => errorStatus = err.status });
@@ -17,15 +17,15 @@ describe('adminErrorInterceptor', () => {
   }
 
   it.each([400, 404, 409, 500, 502, 503])('notifies about status %i and passes the error on', status => {
-    const { notifications, errorStatus } = failingGet('/api/data/admin/nero', status);
+    const { notifications, errorStatus } = failingGet('/api/data/nero', status);
     expect(notifications.length).toBe(1);
     expect(errorStatus).toBe(status);
   });
 
-  it('ignores requests to public APIs', () => {
-    const { notifications, errorStatus } = failingGet('/api/data/nero', 404);
+  it('only passes the error on for other statuses', () => {
+    const { notifications, errorStatus } = failingGet('/api/data/nero', 401);
     expect(notifications).toEqual([]);
-    expect(errorStatus).toBe(404);
+    expect(errorStatus).toBe(401);
   });
 
 });

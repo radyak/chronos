@@ -8,8 +8,6 @@ interface ErrorConfig {
   message: string;
 }
 
-const ADMIN_API_PATTERN = /^\/api\/[^/]+\/admin(\/|\?|$)/;
-
 const ERROR_MAP: ReadonlyMap<number, ErrorConfig> = new Map([
   [400, { title: 'Client error', message: 'Invalid data sent to server' }],
   [404, { title: 'Client error', message: 'Resource not found' }],
@@ -19,14 +17,8 @@ const ERROR_MAP: ReadonlyMap<number, ErrorConfig> = new Map([
   [503, { title: 'Server error', message: 'A remote service is unavailable' }],
 ]);
 
-/**
- * Notifies about failed calls to the admin APIs. It is registered in the root injector, because HttpClient ignores
- * interceptors provided by a route, and therefore has to skip all other requests itself.
- */
-export const adminErrorInterceptor: HttpInterceptorFn = (request, next) => {
-  if (!ADMIN_API_PATTERN.test(request.url)) {
-    return next(request);
-  }
+/** Notifies the user about failed requests and passes the error on. */
+export const httpErrorInterceptor: HttpInterceptorFn = (request, next) => {
   const notificationService = inject(NotificationService);
   return next(request).pipe(
     tap({
