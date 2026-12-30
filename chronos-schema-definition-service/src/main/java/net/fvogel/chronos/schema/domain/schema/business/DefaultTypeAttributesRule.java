@@ -36,8 +36,7 @@ public class DefaultTypeAttributesRule {
     }
 
     private boolean isDefaultAttribute(String attributeKey, Set<Attribute> defaultAttributes) {
-        return attributeKey != null
-                && defaultAttributes.stream().noneMatch(defaultAttribute -> attributeKey.equals(defaultAttribute.getKey()));
+        return defaultAttributes.stream().anyMatch(defaultAttribute -> defaultAttribute.getKey().equals(attributeKey));
     }
 
     private Set<Attribute> loadDefaultAttributes(String resourcePath) throws IOException {

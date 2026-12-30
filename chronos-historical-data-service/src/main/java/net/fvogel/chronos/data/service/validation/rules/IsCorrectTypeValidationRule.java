@@ -8,6 +8,7 @@ import org.springframework.stereotype.Component;
 
 import java.util.Collection;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -46,20 +47,25 @@ public class IsCorrectTypeValidationRule implements ValidationRule {
                 return;
             }
             Attribute attributeDefinition = maybeAttributeDefinition.get();
-            if (
-                    hasStringTypeInconsistency(attributeDefinition, value)
-                            || hasNumberTypeInconsistency(attributeDefinition, value)
-                            || hasWikiqidTypeInconsistency(attributeDefinition, value)
-                            || hasDatenotationTypeInconsistency(attributeDefinition, value)
-            ) {
-                validationErrors.add(new ValidationError(
-                        key,
-                        CORRECT_TYPE,
-                        value));
+            // Array values are checked element by element; whether the shape fits is IsArrayValidationRule's concern
+            Collection<?> singleValues = value instanceof Collection<?> collection ? collection : List.of(value);
+            for (Object singleValue : singleValues) {
+                if (hasTypeInconsistency(attributeDefinition, singleValue)) {
+                    validationErrors.add(new ValidationError(
+                            key,
+                            CORRECT_TYPE,
+                            singleValue));
+                }
             }
-
         });
         return validationErrors;
+    }
+
+    private boolean hasTypeInconsistency(Attribute attributeDefinition, Object value) {
+        return hasStringTypeInconsistency(attributeDefinition, value)
+                || hasNumberTypeInconsistency(attributeDefinition, value)
+                || hasWikiqidTypeInconsistency(attributeDefinition, value)
+                || hasDatenotationTypeInconsistency(attributeDefinition, value);
     }
 
     private boolean hasStringTypeInconsistency(Attribute attribute, Object value) {

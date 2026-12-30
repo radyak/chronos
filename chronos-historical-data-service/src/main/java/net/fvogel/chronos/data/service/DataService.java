@@ -3,6 +3,7 @@ package net.fvogel.chronos.data.service;
 import net.fvogel.chronos.commons.exception.NotFoundException;
 import net.fvogel.chronos.data.model.dto.CountResultDTO;
 import net.fvogel.chronos.data.model.internal.Entry;
+import net.fvogel.chronos.data.model.internal.MetaInfo;
 import net.fvogel.chronos.data.model.internal.RelationRecord;
 import net.fvogel.chronos.data.model.query.list.ListQuery;
 import net.fvogel.chronos.data.model.query.mesh.MeshQuery;
@@ -67,16 +68,22 @@ public class DataService {
         return cypherService.findByKey(key);
     }
 
-    public Optional<Entry> findByKeyAndElementId(String key, String elementId) {
-        return cypherService.findByKeyAndElementId(key, elementId);
-    }
-
     public List<CountResultDTO> statistics() {
         return cypherService.statistics();
     }
 
+    /**
+     *
+     */
     public Entry create(Entry entry) {
-        entry.get_meta().setCreateAuthor(securityService.getUsername());
+        // Server-owned fields are never taken from the client:
+        // - The element id is assigned by the store
+        entry.setElementId(null);
+
+        // - The meta info is new
+        MetaInfo meta = new MetaInfo();
+        meta.setCreateAuthor(securityService.getUsername());
+        entry.set_meta(meta);
 
         validationService.validate(entry);
 
@@ -84,7 +91,10 @@ public class DataService {
     }
 
     public Entry update(String key, Entry entry) {
-        Entry existing = this.findByKeyAndElementId(key, entry.getElementId()).orElseThrow(NotFoundException::new);
+        // The entry's identity comes from the path key, its server-owned fields from the stored entry; client-sent ids and
+        // meta info are ignored.
+        Entry existing = this.findByKey(key).orElseThrow(NotFoundException::new);
+        entry.setElementId(existing.getElementId());
         entry.set_meta(existing.get_meta());
         entry.get_meta().update(securityService.getUsername());
         entry.setLabels(existing.getLabels());

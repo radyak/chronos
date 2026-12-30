@@ -1,6 +1,5 @@
 package net.fvogel.chronos.schema.it.admin;
 
-import tools.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import net.fvogel.chronos.commons.model.schema.AttributeType;
 import net.fvogel.chronos.schema.domain.schema.persistence.model.relation.RelationPO;
@@ -9,10 +8,13 @@ import net.fvogel.chronos.schema.testutils.BaseIntegrationTest;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
+import tools.jackson.databind.ObjectMapper;
 
 import java.util.Set;
 
-import static net.fvogel.chronos.schema.testutils.builder.TestDataBuilder.*;
+import static net.fvogel.chronos.schema.testutils.builder.TestDataBuilder.attribute;
+import static net.fvogel.chronos.schema.testutils.builder.TestDataBuilder.relation;
+import static net.fvogel.chronos.schema.testutils.builder.TestDataBuilder.relationAttribute;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -48,28 +50,44 @@ public class AdminApiTypeUpdateIntegrationTest {
         }
 
         @Test
-        void cannotManipulateIdInExistingType() throws Exception {
-            TypePO type = loadType("Person");
-            assertThat(type.getAttributes().size(), is(2));
-            assertThat(type.getRelations().size(), is(3));
+        void ignoresClientIdInExistingType() throws Exception {
+            // With the id of another type, the save used to merge into (and overwrite) that type
+            TypePO territoryType = loadType("Territory");
+            TypePO personType = loadType("Person");
+            personType.setId(territoryType.getId());
+            personType.setExplanation("An individual human");
 
-            type.setId(15L);
+            mvc.perform(put("/api/schema/admin/types/Person")
+                            .content(objectMapper.writeValueAsString(personType))
+                            .header("Authorization", adminAuthHeader())
+                            .contentType(MediaType.APPLICATION_JSON)
+                    ).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.types.elements[?(@.key == 'Person')].id").value(loadType("Person").getId().intValue()));
+
+            getType("Person").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.types.elements[?(@.key == 'Person')].explanation").value("An individual human"));
+            getType("Territory").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.types.elements[?(@.key == 'Territory')].id").value(territoryType.getId().intValue()))
+                    .andExpect(jsonPath("$.types.elements[?(@.key == 'Territory')].attributes.length()").value(2));
+        }
+
+        @Test
+        void cannotUpdateTypeWithKeyDifferentFromPath() throws Exception {
+            TypePO type = loadType("Person");
+            type.setKey("Human");
 
             mvc.perform(put("/api/schema/admin/types/Person")
                             .content(objectMapper.writeValueAsString(type))
                             .header("Authorization", adminAuthHeader())
                             .contentType(MediaType.APPLICATION_JSON)
                     ).andExpect(status().isBadRequest())
-                    .andExpect(jsonPath("$.status").value(400))
-                    .andExpect(jsonPath("$.message").value("Data is not valid"))
                     .andExpect(jsonPath("$.errors.length()").value(1))
                     .andExpect(jsonPath("$.errors[0].field").value("key"))
-                    .andExpect(jsonPath("$.errors[0].constraint").value("Unique"))
-                    .andExpect(jsonPath("$.errors[0].message").value("org.chronos.schema.error.duplicate-key"));
+                    .andExpect(jsonPath("$.errors[0].constraint").value("PathMatch"))
+                    .andExpect(jsonPath("$.errors[0].message").value("org.chronos.schema.error.key-mismatch"));
 
-            // After: Exists, with changed attribute and old relations
-            getType("Person").andExpect(status().isOk())
-                    .andExpect(jsonPath("$.types.elements[?(@.key == 'Person')]").exists());
+            getType("Person").andExpect(status().isOk());
+            getType("Human").andExpect(status().isNotFound());
         }
 
     }
@@ -166,6 +184,45 @@ public class AdminApiTypeUpdateIntegrationTest {
                     .andExpect(jsonPath("$.relations.length()").value(2));
         }
 
+
+        @Test
+        void ignoresClientIdOfAttributeOfOtherType() throws Exception {
+            // With the id of another type's attribute, the save used to move that attribute to this type
+            TypePO territoryType = loadType("Territory");
+            Long areaId = territoryType.getAttributes().stream().filter(attr -> attr.getKey().equals("area")).findFirst().get().getId();
+            TypePO personType = loadType("Person");
+            personType.getAttributes().stream().filter(attr -> attr.getKey().equals("gender")).findFirst().get().setId(areaId);
+
+            mvc.perform(put("/api/schema/admin/types/Person")
+                    .content(objectMapper.writeValueAsString(personType))
+                    .header("Authorization", adminAuthHeader())
+                    .contentType(MediaType.APPLICATION_JSON)
+            ).andExpect(status().isOk());
+
+            getType("Person").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.types.elements[?(@.key == 'Person')].attributes.length()").value(2))
+                    .andExpect(jsonPath("$.types.elements[?(@.key == 'Person')].attributes[?(@.key == 'gender')]").exists());
+            getType("Territory").andExpect(status().isOk())
+                    .andExpect(jsonPath("$.types.elements[?(@.key == 'Territory')].attributes.length()").value(2))
+                    .andExpect(jsonPath("$.types.elements[?(@.key == 'Territory')].attributes[?(@.key == 'area')].id").value(areaId.intValue()));
+        }
+
+        @Test
+        void cannotAddAttributeWithDefaultAttributeKey() throws Exception {
+            // Used to be dropped silently
+            TypePO type = loadType("Person");
+            type.getAttributes().add(attribute().withKey("start").withType(AttributeType.STRING).build());
+
+            mvc.perform(put("/api/schema/admin/types/Person")
+                            .content(objectMapper.writeValueAsString(type))
+                            .header("Authorization", adminAuthHeader())
+                            .contentType(MediaType.APPLICATION_JSON)
+                    ).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.length()").value(1))
+                    .andExpect(jsonPath("$.errors[0].field").value("attributes[2].key"))
+                    .andExpect(jsonPath("$.errors[0].constraint").value("Reserved"))
+                    .andExpect(jsonPath("$.errors[0].message").value("org.chronos.schema.error.reserved-key"));
+        }
 
         @Test
         void canRemoveAttributeFromExistingType() throws Exception {
@@ -297,6 +354,24 @@ public class AdminApiTypeUpdateIntegrationTest {
                     .andExpect(jsonPath("$.relations.elements.length()").value(3))
                     .andExpect(jsonPath("$.relations.elements[?(@.key == 'RULED')].attributes.length()").value(2))
                     .andExpect(jsonPath("$.relations.elements[?(@.key == 'RULED')].attributes[?(@.key == 'legitimacy')].type").value("STRING"));
+        }
+
+        @Test
+        void cannotAddRelationAttributeWithDefaultAttributeKey() throws Exception {
+            TypePO type = loadType("Person");
+            RelationPO relation = type.getRelations().stream().filter(rel -> rel.getKey().equals("RULED")).findFirst().get();
+            relation.getAttributes().add(relationAttribute().withKey("end").withType(AttributeType.DATENOTATION).build());
+            int relationIndex = type.getRelations().indexOf(relation);
+            int attributeIndex = relation.getAttributes().size() - 1;
+
+            mvc.perform(put("/api/schema/admin/types/Person")
+                            .content(objectMapper.writeValueAsString(type))
+                            .header("Authorization", adminAuthHeader())
+                            .contentType(MediaType.APPLICATION_JSON)
+                    ).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.length()").value(1))
+                    .andExpect(jsonPath("$.errors[0].field").value("relations[" + relationIndex + "].attributes[" + attributeIndex + "].key"))
+                    .andExpect(jsonPath("$.errors[0].constraint").value("Reserved"));
         }
 
         @Test

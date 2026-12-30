@@ -43,7 +43,7 @@ public class IsArrayValidationRule implements ValidationRule {
     }
 
     private boolean hasArrayTypeInconsistency(Attribute attribute, Object value) {
-        return attribute.getIsArray() && !(value instanceof Collection<?>);
+        return attribute.getIsArray() != (value instanceof Collection<?>);
     }
 
 }

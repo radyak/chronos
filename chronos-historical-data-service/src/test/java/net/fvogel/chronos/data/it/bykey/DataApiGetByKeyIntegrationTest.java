@@ -17,6 +17,13 @@ public class DataApiGetByKeyIntegrationTest extends BaseIntegrationTest {
     }
 
     @Test
+    void getDataByKeyReturnsMetaInfo() throws Exception {
+        mvc.perform(MockMvcRequestBuilders.get("/api/data/vespasian"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._meta.version").value(1));
+    }
+
+    @Test
     void authenticatedUserCanGetDataByKey() throws Exception {
         mvc.perform(MockMvcRequestBuilders.get("/api/data/vespasian")
                         .header("Authorization", authHeader("user")))

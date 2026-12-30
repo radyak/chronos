@@ -164,10 +164,10 @@ Suggested order: security quick fixes (S-1, S-2, S-3, S-6) → data-integrity fi
 
 ### HDS
 - **[C-1] 🔴 `@Transactional` is ineffective.** `hds/service/DataService.java:23` vs `persistence/CypherClient.java:36,51` — raw `driver.session()` auto-commit sessions; find → validate → write are separate transactions. → `Neo4jClient` (joins Spring TX) or `session.executeWrite/executeRead`, one unit of work per use case.
-- **[C-2] 🔴 Create accepts client `elementId` → duplicate keys.** `DataService.java:78-84`: `IsChangeable` finds the referenced node, `IsUnique` skips it as "self", `CREATE` makes a second node with the same key; `update`/`delete` then match by label+key (`CypherService:192-194`) and hit both. → `DataService` ignores a client `elementId` on create; **Neo4j uniqueness constraint on `key`** as backstop.
-- **[C-3] 🔴 Create accepts client `_meta`.** Only `createAuthor` is overwritten; `version`, dates, `lastUpdateAuthor` persisted as sent (`EntryMapper.java:68-83`). → `DataService` replaces `_meta` on create with `MetaInfo.forCreation(author, clock)`.
-- **[C-4] 🔴 Missing mandatory attribute → 500.** `ChronosHistoricalDataServiceExceptionHandler.java:49` `Map.of("value", null)` throws NPE; `IsMandatoryValidationRule` always reports null. → Null-tolerant map + IT.
-- **[C-23] 🟠 (new) Array attributes fail the type check.** `IsCorrectTypeValidationRule.java:65-87` compares the *whole* value against the element type. Two consequences:
+- **[C-2] 🔴 Create accepts client `elementId` → duplicate keys.** **(partly resolved:** create ignores a client `elementId`, update takes its identity from the path; the Neo4j key constraint moves to [C-8], since it needs the technical `:Entry` label**)** `DataService.java:78-84`: `IsChangeable` finds the referenced node, `IsUnique` skips it as "self", `CREATE` makes a second node with the same key; `update`/`delete` then match by label+key (`CypherService:192-194`) and hit both. → `DataService` ignores a client `elementId` on create; **Neo4j uniqueness constraint on `key`** as backstop.
+- **[C-3] 🔴 Create accepts client `_meta`.** **(resolved)** Only `createAuthor` is overwritten; `version`, dates, `lastUpdateAuthor` persisted as sent (`EntryMapper.java:68-83`). → `DataService` replaces `_meta` on create with `MetaInfo.forCreation(author, clock)`.
+- **[C-4] 🔴 Missing mandatory attribute → 500.** **(resolved)** `ChronosHistoricalDataServiceExceptionHandler.java:49` `Map.of("value", null)` throws NPE; `IsMandatoryValidationRule` always reports null. → Null-tolerant map + IT.
+- **[C-23] 🟠 (new) Array attributes fail the type check.** **(resolved** by the interim fix; the `AttributeTypeHandler` follows in [E-2]**)** `IsCorrectTypeValidationRule.java:65-87` compares the *whole* value against the element type. Two consequences:
   - an `isArray` attribute of type `STRING`, `NUMBER`, `WIKIQID` or `DATENOTATION` is always rejected with `CORRECT_TYPE`, because a `List` is not a `String`/`Number`
   - `IsArrayValidationRule` only checks `isArray → collection`, never the reverse, so a list sent to a non-array `ENUM` attribute passes both rules
 
@@ -188,8 +188,8 @@ Suggested order: security quick fixes (S-1, S-2, S-3, S-6) → data-integrity fi
   - **(new)** `EntryMapper` reads `_version` with `asInt(1)`, so missing or corrupt metadata silently becomes version 1
 
 ### Commons / SDS / wiki / ui
-- **[C-13] 🔴 Update endpoint doesn't bind path to body.** `AdminSchemaController.java:35-49` only checks `{key}` exists; body id null/different → create/duplicate or overwrite another type; response built from the request body, not persisted state. **(amended)** `POST /types` (`:21-33`) has the same issue: a client-sent `id` makes `typePORepository.save` merge into the existing row, and `UniqueValidator.hasDuplicateKey` deliberately skips the row with that id. In effect, "create" can rename or overwrite any existing type *(verify with an IT)*.
-- **[C-14] 🟠 Inverted predicate.** `sds/business/DefaultTypeAttributesRule.java:39-41`: `isDefaultAttribute` (exposed as `isDefaultTypeAttribute`/`isDefaultRelationAttribute`) returns true when the key is *not* a default (`noneMatch`). **(corrected)** `SchemaService.java:72` and `:107` rely on it, i.e. types *and* relations are affected. Posting an attribute named like a default is silently dropped instead of rejected. → Rename/invert + `ReservedAttributeKeyRule` (400).
+- **[C-13] 🔴 Update endpoint doesn't bind path to body.** **(partly resolved** by the interim fix: path key must match the body, client ids are ignored, children resolve by key; the update response is still built from the body, see the remediation plan**)** `AdminSchemaController.java:35-49` only checks `{key}` exists; body id null/different → create/duplicate or overwrite another type; response built from the request body, not persisted state. **(amended)** `POST /types` (`:21-33`) has the same issue: a client-sent `id` makes `typePORepository.save` merge into the existing row, and `UniqueValidator.hasDuplicateKey` deliberately skips the row with that id. In effect, "create" can rename or overwrite any existing type *(verify with an IT)*.
+- **[C-14] 🟠 Inverted predicate.** **(resolved:** predicate inverted, default keys rejected with 400 in `SchemaService` until [E-5]**)** `sds/business/DefaultTypeAttributesRule.java:39-41`: `isDefaultAttribute` (exposed as `isDefaultTypeAttribute`/`isDefaultRelationAttribute`) returns true when the key is *not* a default (`noneMatch`). **(corrected)** `SchemaService.java:72` and `:107` rely on it, i.e. types *and* relations are affected. Posting an attribute named like a default is silently dropped instead of rejected. → Rename/invert + `ReservedAttributeKeyRule` (400).
 - **[C-15] 🟠 JPA mapping issues.**
   - Unidirectional `@OneToMany @JoinColumn` without `orphanRemoval`/cascade (`TypePO.java:51-55`, `RelationPO.java:40-44`), so removed attributes linger with `type_id = NULL`
   - `@Data` on bidirectional entities causes `toString` stack overflow and hashCode over lazy collections inside HashSets
@@ -200,11 +200,11 @@ Suggested order: security quick fixes (S-1, S-2, S-3, S-6) → data-integrity fi
 - **[C-16] 🟠 Cache holds attached, mutable, lazy JPA entities** (`SchemaService.java:46-54`), which needs `enable_lazy_load_no_trans` in tests. → Cache the immutable shared model (`SchemaResponse`).
 - **[C-17] 🟠 `allowedValues` storage.** `StringSetConverter.java:12-21` joins with unescaped `;`, 64 elements into `VARCHAR(1024)`, empty set becomes null. → `@ElementCollection` or JSON(B).
 - **[C-18] 🟠 Liquibase changelog gaps.** New `is_unique`/`is_changeable` columns are nullable with no default (Java defaults false/true); no unique constraint on `(type_id, technical_key)` or relation key per source; mixed XSD versions.
-- **[C-19] 🟠 Commons error handler bugs.**
+- **[C-19] 🟠 Commons error handler bugs.** **(resolved)**
   - `RestExceptionHandler.java:81-82` handles `NoResourceFoundException`, but its parameter type is `NotFoundException`, so the handler can't be invoked and the result is 500 instead of 404
   - `Size` branch hard-casts args (`:131-133`)
   - `ChronosJwtAuthConverter.java:72,89-95` unchecked casts cause an NPE when `roles` is absent, and a blank `principleAttribute` is accepted
-- **[C-20] 🟠 Wiki: `catch (NullPointerException)` as control flow** (`WikipediaService.java:81-95`), which hides real bugs. ui-service `ImagesController.java:22-30`: `assert files != null` is a no-op in prod, giving NPE / `nextInt(0)` → 500, and reads the whole file per request.
+- **[C-20] 🟠 Wiki: `catch (NullPointerException)` as control flow** **(resolved)** (`WikipediaService.java:81-95`), which hides real bugs. ui-service `ImagesController.java:22-30`: `assert files != null` is a no-op in prod, giving NPE / `nextInt(0)` → 500, and reads the whole file per request.
 
 ### Frontend
 - **[C-10] 🔴 Edits to type-specific attributes are discarded on save.** `fe/modules/admin/views/data/edit-entry/edit-entry.component.ts:182-196`: `save()` → `updateType()` copies back only keys contained in `defaultAttributes`.
@@ -365,7 +365,7 @@ Suggested order: security quick fixes (S-1, S-2, S-3, S-6) → data-integrity fi
   - no request logging
 
   → Actuator on a separate management port (not routed via the gateway), Boot structured logging (ECS/JSON), Micrometer tracing (OTel) with Traefik tracing, Prometheus metrics.
-- **Resilience [R-1].** `RestClient.create()` without timeouts in HDS `SchemaClient.java:19-21` and wiki `WikipediaApiClient.java:16-18`; no retries or circuit breakers; SDS outage blocks all HDS writes; upstream errors surface as 500 instead of 502/503; Wikimedia User-Agent policy not met (no contact). → `RestClient.Builder` with timeouts, Resilience4j, short-TTL schema cache in HDS, graceful shutdown.
+- **Resilience [R-1].** **(partly resolved:** timeouts and 502/503 mapping in both clients; retries, circuit breakers, a schema cache in HDS, the Wikimedia User-Agent and graceful shutdown open**)** `RestClient.create()` without timeouts in HDS `SchemaClient.java:19-21` and wiki `WikipediaApiClient.java:16-18`; no retries or circuit breakers; SDS outage blocks all HDS writes; upstream errors surface as 500 instead of 502/503; Wikimedia User-Agent policy not met (no contact). → `RestClient.Builder` with timeouts, Resilience4j, short-TTL schema cache in HDS, graceful shutdown.
 - **Scalability [P-1].**
   - in-process, unbounded, TTL-less `ConcurrentMapCacheManager` in SDS/wiki; SDS eviction is node-local, so replicas would serve stale schemas
   - ui-service reads images from a local filesystem, so every replica needs a volume

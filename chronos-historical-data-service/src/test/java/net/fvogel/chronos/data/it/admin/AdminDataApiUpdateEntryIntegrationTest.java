@@ -11,12 +11,15 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 
 import java.time.LocalDate;
+import java.util.Optional;
 import java.util.Set;
 
 import static net.fvogel.chronos.data.testutils.DefaultTestEntries.minimalPerson;
 import static net.fvogel.chronos.data.testutils.MockResponseLoader.loadMockSchemaResponse;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.*;
+import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -29,7 +32,7 @@ public class AdminDataApiUpdateEntryIntegrationTest extends BaseIntegrationTest 
     @BeforeEach
     public void setUp() {
         Mockito.when(schemaClient.getType(Mockito.anyString()))
-                .thenReturn(loadMockSchemaResponse("Person.json"));
+                .thenReturn(Optional.of(loadMockSchemaResponse("Person.json")));
     }
 
     @Test
@@ -80,6 +83,25 @@ public class AdminDataApiUpdateEntryIntegrationTest extends BaseIntegrationTest 
         assertThat(updatedEntry.get_meta().getCreateAuthor(), nullValue());
         assertThat(updatedEntry.get_meta().getLastUpdateDate(), notNullValue());
         assertThat(updatedEntry.get_meta().getLastUpdateAuthor(), is("admin"));
+    }
+
+    @Test
+    void takesIdentityFromPathNotFromElementId() throws Exception {
+        Entry titus = dataService.findByKey("titus").get();
+        Entry vespasian = dataService.findByKey("vespasian").get();
+        // Point technical key to Titus;
+        // should be irrelevant because the functional key is the leading identifier here
+        vespasian.setElementId(titus.getElementId());
+        vespasian.getAttributes().put("name", "Vespasian");
+
+        mvc.perform(put("/api/data/admin/{key}", "vespasian")
+                .content(objectMapper.writeValueAsString(vespasian))
+                .header("Authorization", adminAuthHeader())
+                .contentType(MediaType.APPLICATION_JSON)
+        ).andExpect(status().isOk());
+
+        assertThat(dataService.findByKey("vespasian").get().getAttributes().get("name"), is("Vespasian"));
+        assertThat(dataService.findByKey("titus").get().getAttributes(), is(titus.getAttributes()));
     }
 
     @Test

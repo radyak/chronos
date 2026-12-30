@@ -31,6 +31,17 @@ Chronos uses *Postgres* as its productive database. The connection can be config
 | `DB_PASSWORD` | `spring.datasource.password` | The database user's password |  |
 
 
+### Remote services
+
+Calls to other services and external APIs time out; an unreachable remote is answered with 503, a failing one with 502.
+
+| Env variable | Spring property | Explanation | Default value |
+|--|--|--|--|
+| `APP_SCHEMASERVICE_CONNECT_TIMEOUT` | `app.schema.client.connect-timeout` | HDS → SDS: time to connect | `2s` |
+| `APP_SCHEMASERVICE_READ_TIMEOUT` | `app.schema.client.read-timeout` | HDS → SDS: time to wait for the response | `5s` |
+| `APP_WIKI_CONNECT_TIMEOUT` | `app.wiki.client.connect-timeout` | wiki → Wikipedia/Wikidata: time to connect | `2s` |
+| `APP_WIKI_READ_TIMEOUT` | `app.wiki.client.read-timeout` | wiki → Wikipedia/Wikidata: time to wait for the response | `5s` |
+
 ## Security Setup
 
 The application is using a standard OAuth [Authorization Code Flow with PKCE](https://auth0.com/docs/get-started/authentication-and-authorization-flow/authorization-code-flow-with-pkce), plus OIDC.

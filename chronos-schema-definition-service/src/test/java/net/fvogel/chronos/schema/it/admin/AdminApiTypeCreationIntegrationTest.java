@@ -1,14 +1,18 @@
 package net.fvogel.chronos.schema.it.admin;
 
-import tools.jackson.databind.ObjectMapper;
 import net.fvogel.chronos.schema.domain.schema.persistence.model.type.TypePO;
 import net.fvogel.chronos.schema.domain.schema.persistence.repository.TypePORepository;
 import net.fvogel.chronos.schema.testutils.BaseIntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
+import tools.jackson.databind.ObjectMapper;
 
-import static net.fvogel.chronos.schema.testutils.builder.TestDataBuilder.*;
+import static net.fvogel.chronos.schema.testutils.builder.TestDataBuilder.createFullDefaultType;
+import static net.fvogel.chronos.schema.testutils.builder.TestDataBuilder.createFullDefaultTypeWithTarget;
+import static net.fvogel.chronos.schema.testutils.builder.TestDataBuilder.createMinimalType;
+import static net.fvogel.chronos.schema.testutils.builder.TestDataBuilder.createMinimalTypeAttribute;
+import static net.fvogel.chronos.schema.testutils.builder.TestDataBuilder.type;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -101,6 +105,46 @@ public class AdminApiTypeCreationIntegrationTest extends BaseIntegrationTest {
                 .andExpect(jsonPath("$.errors[0].constraint").value("Unique"))
                 .andExpect(jsonPath("$.errors[0].message").value("org.chronos.schema.error.duplicate-key"))
                 .andExpect(jsonPath("$.errors[0].arguments").doesNotExist());
+    }
+
+    @Test
+    void ignoresClientIdOnCreate() throws Exception {
+        // With the id of an existing type, "create" used to overwrite that type
+        TypePO existingTerritoryType = typePORepository.findByKey("Territory").get();
+        TypePO newEventType = createMinimalType("Event");
+        newEventType.setId(existingTerritoryType.getId());
+
+        mvc.perform(post("/api/schema/admin/types")
+                .content(objectMapper.writeValueAsString(newEventType))
+                .header("Authorization", adminAuthHeader())
+                .contentType(MediaType.APPLICATION_JSON)
+        ).andExpect(status().isOk());
+
+        getType("Event").andExpect(status().isOk());
+        getType("Territory").andExpect(status().isOk())
+                .andExpect(jsonPath("$.types.elements[?(@.key == 'Territory')].id").value(existingTerritoryType.getId().intValue()));
+    }
+
+    @Test
+    void cannotCreateTypeWithDefaultAttributeKey() throws Exception {
+        // Used to be dropped silently
+        TypePO type = type().withKey("Event")
+                .withAttribute(createMinimalTypeAttribute("isIncidental"))
+                .withAttribute(createMinimalTypeAttribute("key"))
+                .build();
+
+        mvc.perform(post("/api/schema/admin/types")
+                        .content(objectMapper.writeValueAsString(type))
+                        .header("Authorization", adminAuthHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                )
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.length()").value(1))
+                .andExpect(jsonPath("$.errors[0].field").value("attributes[1].key"))
+                .andExpect(jsonPath("$.errors[0].constraint").value("Reserved"))
+                .andExpect(jsonPath("$.errors[0].message").value("org.chronos.schema.error.reserved-key"));
+
+        getType("Event").andExpect(status().isNotFound());
     }
 
     @Test

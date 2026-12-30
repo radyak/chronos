@@ -1,14 +1,23 @@
 package net.fvogel.chronos.wiki.client;
 
+import net.fvogel.chronos.commons.exception.RemoteServiceException;
+import net.fvogel.chronos.commons.exception.RemoteServiceUnavailableException;
 import net.fvogel.chronos.commons.lang.SupportedLanguage;
 import net.fvogel.chronos.wiki.dto.WikipediaQueryResultDto;
 import net.fvogel.chronos.wiki.dto.getentities.WikipediaEntityResultDto;
 import net.fvogel.chronos.wiki.dto.search.WikipediaSearchResultDto;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.util.UriComponentsBuilder;
 
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.time.Duration;
 import java.util.Map;
 import java.util.Optional;
 
@@ -27,13 +36,24 @@ public class WikipediaApiClient {
 
     private final RestClient restClient;
 
-    public WikipediaApiClient() {
-        this(RestClient.builder());
+    @Autowired
+    public WikipediaApiClient(
+            @Value("${app.wiki.client.connect-timeout}") Duration connectTimeout,
+            @Value("${app.wiki.client.read-timeout}") Duration readTimeout
+    ) {
+        this(RestClient.builder().requestFactory(requestFactory(connectTimeout, readTimeout)));
     }
 
     /** For tests, to bind a mock server to the builder. */
     WikipediaApiClient(RestClient.Builder restClientBuilder) {
         this.restClient = restClientBuilder.build();
+    }
+
+    private static JdkClientHttpRequestFactory requestFactory(Duration connectTimeout, Duration readTimeout) {
+        HttpClient httpClient = HttpClient.newBuilder().connectTimeout(connectTimeout).build();
+        JdkClientHttpRequestFactory requestFactory = new JdkClientHttpRequestFactory(httpClient);
+        requestFactory.setReadTimeout(readTimeout);
+        return requestFactory;
     }
 
 
@@ -106,12 +126,22 @@ public class WikipediaApiClient {
         return get(uri, WikipediaQueryResultDto.class);
     }
 
+    /**
+     * @throws RemoteServiceUnavailableException if the API can't be reached in time
+     * @throws RemoteServiceException            if the API answers with an error or an unreadable body
+     */
     private <T> T get(URI uri, Class<T> responseType) {
-        return this.restClient.get()
-                .uri(uri)
-                .header("User-Agent", USER_AGENT)
-                .retrieve()
-                .body(responseType);
+        try {
+            return this.restClient.get()
+                    .uri(uri)
+                    .header("User-Agent", USER_AGENT)
+                    .retrieve()
+                    .body(responseType);
+        } catch (ResourceAccessException e) {
+            throw new RemoteServiceUnavailableException("Wikimedia API not reachable: " + e.getMessage(), e);
+        } catch (RestClientException e) {
+            throw new RemoteServiceException("Wikimedia API failed: " + e.getMessage(), e);
+        }
     }
 
 }

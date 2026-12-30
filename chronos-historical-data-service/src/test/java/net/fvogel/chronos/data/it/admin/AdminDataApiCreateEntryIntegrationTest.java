@@ -1,5 +1,6 @@
 package net.fvogel.chronos.data.it.admin;
 
+import net.fvogel.chronos.commons.exception.RemoteServiceUnavailableException;
 import net.fvogel.chronos.data.model.internal.Entry;
 import net.fvogel.chronos.data.testutils.BaseIntegrationTest;
 import org.assertj.core.api.Assertions;
@@ -11,6 +12,7 @@ import org.mockito.Mockito;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.MediaType;
 
+import java.util.Optional;
 import java.util.Set;
 
 import static net.fvogel.chronos.data.testutils.DefaultTestEntries.maximalPerson;
@@ -18,6 +20,8 @@ import static net.fvogel.chronos.data.testutils.DefaultTestEntries.minimalPerson
 import static net.fvogel.chronos.data.testutils.MockResponseLoader.loadMockSchemaResponse;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.is;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -31,7 +35,7 @@ public class AdminDataApiCreateEntryIntegrationTest extends BaseIntegrationTest 
     @BeforeEach
     public void setUp() {
         Mockito.when(schemaClient.getType(Mockito.anyString()))
-                .thenReturn(loadMockSchemaResponse("Person.json"));
+                .thenReturn(Optional.of(loadMockSchemaResponse("Person.json")));
     }
 
     @Test
@@ -74,6 +78,101 @@ public class AdminDataApiCreateEntryIntegrationTest extends BaseIntegrationTest 
     }
 
     @Nested
+    public class ServerOwnedFieldsTest {
+
+        @Test
+        void ignoresClientElementIdOfExistingEntry() throws Exception {
+            // An adopted elementId made the uniqueness check skip the existing node, so a second "vespasian" was created
+            Entry entry = maximalPerson();
+            entry.getAttributes().put("key", "vespasian");
+            entry.setElementId(dataService.findByKey("vespasian").get().getElementId());
+
+            mvc.perform(post("/api/data/admin")
+                            .content(objectMapper.writeValueAsString(entry))
+                            .header("Authorization", adminAuthHeader())
+                            .contentType(MediaType.APPLICATION_JSON)
+                    )
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.length()").value(1))
+                    .andExpect(jsonPath("$.errors.[0].field").value("key"))
+                    .andExpect(jsonPath("$.errors.[0].constraint").value("UNIQUE"));
+        }
+
+        @Test
+        void ignoresClientElementIdOfOtherEntry() throws Exception {
+            String vespasianElementId = dataService.findByKey("vespasian").get().getElementId();
+            Entry entry = minimalPerson();
+            entry.setElementId(vespasianElementId);
+
+            mvc.perform(post("/api/data/admin")
+                    .content(objectMapper.writeValueAsString(entry))
+                    .header("Authorization", adminAuthHeader())
+                    .contentType(MediaType.APPLICATION_JSON)
+            ).andExpect(status().isOk());
+
+            assertThat(dataService.findByKey("test-person").get().getElementId(), is(not(vespasianElementId)));
+            assertThat(dataService.findByKey("vespasian").get().getElementId(), is(vespasianElementId));
+        }
+
+        @Test
+        void ignoresClientMetaInfo() throws Exception {
+            Entry entry = minimalPerson();
+            entry.get_meta().setVersion(17);
+            entry.get_meta().setCreateDate("1848-05-17");
+            entry.get_meta().setCreateAuthor("hacker");
+            entry.get_meta().setLastUpdateDate("1848-05-18");
+            entry.get_meta().setLastUpdateAuthor("hacker");
+
+            mvc.perform(post("/api/data/admin")
+                    .content(objectMapper.writeValueAsString(entry))
+                    .header("Authorization", adminAuthHeader())
+                    .contentType(MediaType.APPLICATION_JSON)
+            ).andExpect(status().isOk());
+
+            var meta = dataService.findByKey("test-person").get().get_meta();
+            assertThat(meta.getVersion(), is(1));
+            assertThat(meta.getCreateAuthor(), is("admin"));
+            assertThat(meta.getCreateDate(), is(not("1848-05-17")));
+            assertThat(meta.getLastUpdateAuthor(), nullValue());
+            assertThat(meta.getLastUpdateDate(), nullValue());
+        }
+
+    }
+
+    @Nested
+    public class SchemaLookupTest {
+
+        @Test
+        void throwsBadRequestOnUnknownType() throws Exception {
+            Mockito.when(schemaClient.getType("Person")).thenReturn(Optional.empty());
+
+            mvc.perform(post("/api/data/admin")
+                            .content(objectMapper.writeValueAsString(minimalPerson()))
+                            .header("Authorization", adminAuthHeader())
+                            .contentType(MediaType.APPLICATION_JSON)
+                    )
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.[0].field").value("type"))
+                    .andExpect(jsonPath("$.errors.[0].constraint").value("NO_UNKNOWN_TYPE"));
+        }
+
+        @Test
+        void throwsServiceUnavailableIfSchemaServiceIsUnreachable() throws Exception {
+            Mockito.when(schemaClient.getType("Person"))
+                    .thenThrow(new RemoteServiceUnavailableException("schema:8090 timed out", null));
+
+            mvc.perform(post("/api/data/admin")
+                    .content(objectMapper.writeValueAsString(minimalPerson()))
+                    .header("Authorization", adminAuthHeader())
+                    .contentType(MediaType.APPLICATION_JSON)
+            ).andExpect(status().isServiceUnavailable());
+
+            assertTrue(dataService.findByKey("test-person").isEmpty());
+        }
+
+    }
+
+    @Nested
     public class ValidationTest {
 
         @Test
@@ -92,6 +191,24 @@ public class AdminDataApiCreateEntryIntegrationTest extends BaseIntegrationTest 
                     .andExpect(jsonPath("$.errors.[0].field").value("key"))
                     .andExpect(jsonPath("$.errors.[0].constraint").value("UNIQUE"))
                     .andExpect(jsonPath("$.errors.[0].arguments.value").value("vespasian"));
+        }
+
+        @Test
+        void throwsBadRequestOnMissingMandatoryAttribute() throws Exception {
+            // The null value in the error arguments used to cause a 500
+            Entry entry = maximalPerson();
+            entry.getAttributes().remove("key");
+
+            mvc.perform(post("/api/data/admin")
+                            .content(objectMapper.writeValueAsString(entry))
+                            .header("Authorization", adminAuthHeader())
+                            .contentType(MediaType.APPLICATION_JSON)
+                    )
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.length()").value(1))
+                    .andExpect(jsonPath("$.errors.[0].field").value("key"))
+                    .andExpect(jsonPath("$.errors.[0].constraint").value("MANDATORY"))
+                    .andExpect(jsonPath("$.errors.[0].arguments.value").value(nullValue()));
         }
 
         @Test

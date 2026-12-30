@@ -38,7 +38,7 @@ public class ValidationService {
 
     public void validate(Entry entry) {
         String entryType = getEntryType(entry);
-        SchemaResponse schemaResponse = schemaClient.getType(entryType);
+        SchemaResponse schemaResponse = schemaClient.getType(entryType).orElseThrow(() -> unknownType(entryType));
         Type typeDefinition = getTypeDefinition(schemaResponse, entryType);
 
         Type effectiveType = new Type();
@@ -74,11 +74,13 @@ public class ValidationService {
                 .stream()
                 .filter(t -> entryType.equals(t.getKey()))
                 .findFirst()
-                .orElseThrow(() -> {
-                    // Ad hoc error: type unknown (should not happen, since it was explicitly requested from schema service)
-                    var error = new ValidationError("type", NO_UNKNOWN_TYPE, entryType);
-                    return new SchemaValidationException(Set.of(error));
-                });
+                // Should not happen, since the type was explicitly requested from the schema service
+                .orElseThrow(() -> unknownType(entryType));
+    }
+
+    private SchemaValidationException unknownType(String entryType) {
+        var error = new ValidationError("type", NO_UNKNOWN_TYPE, entryType);
+        return new SchemaValidationException(Set.of(error));
     }
 
 }

@@ -5,6 +5,8 @@ import net.fvogel.chronos.commons.exception.ConflictingDataException;
 import net.fvogel.chronos.commons.exception.InvalidDataException;
 import net.fvogel.chronos.commons.exception.InvalidParameterException;
 import net.fvogel.chronos.commons.exception.NotFoundException;
+import net.fvogel.chronos.commons.exception.RemoteServiceException;
+import net.fvogel.chronos.commons.exception.RemoteServiceUnavailableException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
@@ -82,17 +84,37 @@ public class RestExceptionHandler {
         return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(err);
     }
 
-    @ExceptionHandler({NotFoundException.class, NoResourceFoundException.class})
+    @ExceptionHandler(NotFoundException.class)
     public ResponseEntity<ErrorResponse> handleNotFound(NotFoundException ex, HttpServletRequest req) {
         logger.debug("Resource not found: {}", ex.getMessage(), ex);
-        ErrorResponse err = new ErrorResponse(
-                LocalDateTime.now(),
-                HttpStatus.NOT_FOUND.value(),
-                HttpStatus.NOT_FOUND.getReasonPhrase(),
-                ex.getMessage() != null ? ex.getMessage() : "Resource not found",
-                req.getRequestURI()
-        );
-        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(err);
+        return toResponse(HttpStatus.NOT_FOUND, ex.getMessage() != null ? ex.getMessage() : "Resource not found", req);
+    }
+
+    /**
+     * Thrown by Spring MVC for a path without handler. Its message names the path only, but is not returned anyway.
+     */
+    @ExceptionHandler(NoResourceFoundException.class)
+    public ResponseEntity<ErrorResponse> handleNoResource(NoResourceFoundException ex, HttpServletRequest req) {
+        logger.debug("No handler for path: {}", ex.getMessage());
+        return toResponse(HttpStatus.NOT_FOUND, "Resource not found", req);
+    }
+
+    /**
+     * The exception's message is never returned: it may name internal hosts or contain the remote's error body.
+     */
+    @ExceptionHandler(RemoteServiceException.class)
+    public ResponseEntity<ErrorResponse> handleRemoteServiceError(RemoteServiceException ex, HttpServletRequest req) {
+        logger.warn("Remote service failed for request {}: {}", req.getRequestURI(), ex.getMessage(), ex);
+        return toResponse(HttpStatus.BAD_GATEWAY, "A remote service failed", req);
+    }
+
+    /**
+     * The exception's message is never returned: it may name internal hosts.
+     */
+    @ExceptionHandler(RemoteServiceUnavailableException.class)
+    public ResponseEntity<ErrorResponse> handleRemoteServiceUnavailable(RemoteServiceUnavailableException ex, HttpServletRequest req) {
+        logger.warn("Remote service unavailable for request {}: {}", req.getRequestURI(), ex.getMessage(), ex);
+        return toResponse(HttpStatus.SERVICE_UNAVAILABLE, "A remote service is unavailable", req);
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
@@ -127,15 +149,27 @@ public class RestExceptionHandler {
         return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(err);
     }
 
+    private ResponseEntity<ErrorResponse> toResponse(HttpStatus status, String message, HttpServletRequest req) {
+        ErrorResponse err = new ErrorResponse(
+                LocalDateTime.now(),
+                status.value(),
+                status.getReasonPhrase(),
+                message,
+                req.getRequestURI()
+        );
+        return ResponseEntity.status(status).body(err);
+    }
+
     private ErrorResponseErrorDetail mapFieldError(FieldError error) {
         Map<String, Object> params = new HashMap<>();
 
+        // For @Size, the arguments are the field name and the two bounds
         Object[] args = error.getArguments();
-        if (args != null) {
-            if ("Size".equals(error.getCode())) {
-                params.put("min", Math.min((Integer) args[1], (Integer) args[2]));
-                params.put("max", Math.max((Integer) args[1], (Integer) args[2]));
-            }
+        if ("Size".equals(error.getCode())
+                && args != null && args.length >= 3
+                && args[1] instanceof Integer first && args[2] instanceof Integer second) {
+            params.put("min", Math.min(first, second));
+            params.put("max", Math.max(first, second));
         }
 
         return new ErrorResponseErrorDetail(

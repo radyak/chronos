@@ -10,6 +10,7 @@ export class BackendErrorService {
     'org.chronos.schema.error.invalid-length': (key: string, params: any) => `"${key}" may have between ${params.min} and ${params.max} characters`,
     'org.chronos.schema.error.not-specified': (key: string, params: any) => `"${key}" is not specified`,
     'org.chronos.schema.error.duplicate-key': (key: string, params: any) => `"${key}" already exists on another element`,
+    'org.chronos.schema.error.reserved-key': (key: string, params: any) => `"${key}" is reserved for a default attribute`,
     'org.chronos.data.error.unique': (key: string, params: any) => `The ${key} "${params.value}" already exists on another element`,
     // To be continued ...
   }

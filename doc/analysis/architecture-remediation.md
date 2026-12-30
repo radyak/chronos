@@ -72,14 +72,26 @@ Security
 
 Backend
 
-- [ ] [C-2] [C-3] `DataService` resets `elementId`/`_meta` on create; Neo4j uniqueness constraint on `key`.
-- [ ] [C-4] Missing mandatory attribute → 400, not 500.
-- [ ] [C-13] *Interim*: path key must match the body; client-sent ids are ignored on create and update.
-- [ ] [C-14] Invert the default-attribute predicate; reserved keys are rejected with 400.
-- [ ] [C-19] Commons error handler: 404 handler, `Size` args, JWT converter null-safety.
-- [ ] [C-23] *Interim*: element-wise type check and a two-way array-shape check, with tests per type.
-- [ ] [C-20] No `catch (NullPointerException)` in wiki; ui-service `ImagesController` handles an empty directory.
-- [ ] [R-1] Timeouts on `SchemaClient` and `WikipediaApiClient`; remote errors → 502/503.
+- [x] [C-2] [C-3] `DataService` ignores a client `elementId` and `_meta` on create; update takes the entry from the path
+  key, the client's `elementId` is ignored. *Moved:* the Neo4j uniqueness constraint on `key` goes to [C-8]. Entries
+  have no common label yet, and per-type constraints would have to be dropped again. *Found on the way:* since the
+  Jackson 3 upgrade, `_meta` was missing from all HDS responses, because Jackson 3 derives no property from
+  `get_meta()`. `Entry` and `Relation` name it explicitly now.
+- [x] [C-4] Missing mandatory attribute → 400, not 500.
+- [x] [C-13] *Interim*: SDS `SchemaService.create`/`update`; the path key must match the body (400 `PathMatch`); client
+  ids are ignored, attributes and relations resolve by key within the stored type. *Not yet:* the update response is
+  still built from the saved body (now with the stored ids). Reading the stored type back in the same request sees
+  Hibernate's merge copies of new relations. That is fixed by the PO mapper in section 3.
+- [x] [C-14] Predicate inverted; default attribute keys on types and relations → 400 `Reserved` (frontend message
+  added). The check sits in `SchemaService` until [E-5] brings `SchemaDefinitionRule` beans.
+- [x] [C-19] Commons error handler: own 404 handler for `NoResourceFoundException`, `Size` args type-checked, JWT
+  converter null-safe (constructor injection; a blank principle attribute means `sub`, as the ui-service sets none).
+- [x] [C-23] *Interim*: element-wise type check and a two-way array-shape check, with tests per type.
+- [x] [C-20] No `catch (NullPointerException)` in wiki; ui-service `ImagesController` answers 404 for a missing or empty
+  directory and streams the file.
+- [x] [R-1] Timeouts on `SchemaClient` and `WikipediaApiClient` (`APP_*_CONNECT_TIMEOUT`/`READ_TIMEOUT`); remote
+  errors → 502, unreachable → 503 (`RemoteService*Exception` in commons). An unknown type in SDS (404) is a 400
+  `NO_UNKNOWN_TYPE` in HDS. Retries, circuit breakers and a schema cache stay with [O-1]/[P-1].
 
 Frontend
 
@@ -91,7 +103,7 @@ Frontend
 ## 3. SDS and the shared schema model
 
 - [ ] [L-1] [L-6] [C-13] REST reads and writes the shared schema model. A PO mapper in `persistence` resolves by key and
-  never adopts client ids; graph expansion moves into `SchemaService`.
+  never adopts client ids; graph expansion moves into `SchemaService`. Create and update respond with the stored state.
 - [ ] [L-13] `business` works on the shared model; uniqueness via a repository port or the DB constraint.
 - [ ] [L-5] References by type key, domain names instead of `*DTO`.
 - [ ] [L-7] [E-7] Framework-free exceptions; one advice per service plus `ExceptionMapper` beans.
@@ -113,7 +125,8 @@ Frontend
   page size and mesh limit; bind parameters; no magic values.
 - [ ] [C-7] PUT replaces the attributes: missing ones are removed, validation runs on the body (ADR 0001).
 - [ ] [C-6] Optimistic locking: `ETag` on reads, `If-Match` required on PUT/DELETE, 412/428 (ADR 0001).
-- [ ] [C-8] Exactly one type per entry; technical `:Entry` label for the key constraint (ADR 0002).
+- [ ] [C-8] Exactly one type per entry; technical `:Entry` label and the Neo4j uniqueness constraint on `key` ([C-2],
+  ADR 0002).
 - [ ] [C-9] [M-2] [M-3] Smaller defects, TODOs without an issue, logging levels.
 
 ## 5. Attribute-type extension point

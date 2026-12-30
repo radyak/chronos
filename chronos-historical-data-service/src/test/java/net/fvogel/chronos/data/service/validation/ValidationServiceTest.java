@@ -44,7 +44,7 @@ public class ValidationServiceTest {
     @BeforeEach
     public void setUp() {
         Mockito.when(schemaClient.getType(Mockito.anyString()))
-                .thenReturn(loadMockSchemaResponse("Person.json"));
+                .thenReturn(Optional.of(loadMockSchemaResponse("Person.json")));
         Mockito.when(cypherService.isAttributeUnique(Mockito.any(Entry.class), Mockito.anyString()))
                 .thenReturn(true);
     }
@@ -65,7 +65,7 @@ public class ValidationServiceTest {
     public void canValidateTestType() {
         Entry entry = maximalTestType();
         Mockito.when(schemaClient.getType(Mockito.anyString()))
-                .thenReturn(loadMockSchemaResponse("TestType.json"));
+                .thenReturn(Optional.of(loadMockSchemaResponse("TestType.json")));
         validationService.validate(entry);
     }
 
@@ -130,7 +130,7 @@ public class ValidationServiceTest {
         entry.getAttributes().put("enum-array-attr", Set.of("arrayVal2", "not-allowed-value"));
 
         Mockito.when(schemaClient.getType(Mockito.anyString()))
-                .thenReturn(loadMockSchemaResponse("TestType.json"));
+                .thenReturn(Optional.of(loadMockSchemaResponse("TestType.json")));
 
         try {
             validationService.validate(entry);
@@ -174,7 +174,7 @@ public class ValidationServiceTest {
         entry.getAttributes().put("enum-array-attr", "arrayVal2");
 
         Mockito.when(schemaClient.getType(Mockito.anyString()))
-                .thenReturn(loadMockSchemaResponse("TestType.json"));
+                .thenReturn(Optional.of(loadMockSchemaResponse("TestType.json")));
 
         try {
             validationService.validate(entry);
@@ -219,7 +219,7 @@ public class ValidationServiceTest {
         @Test
         public void throwsValidationExceptionOnStringValueInconsistency() {
             Mockito.when(schemaClient.getType(Mockito.anyString()))
-                    .thenReturn(loadMockSchemaResponse("Person.json"));
+                    .thenReturn(Optional.of(loadMockSchemaResponse("Person.json")));
 
             Entry entry = maximalPerson();
             entry.getAttributes().put("name", 17);
@@ -240,7 +240,7 @@ public class ValidationServiceTest {
         @Test
         public void throwsValidationExceptionOnDateValueInconsistency() {
             Mockito.when(schemaClient.getType(Mockito.anyString()))
-                    .thenReturn(loadMockSchemaResponse("Person.json"));
+                    .thenReturn(Optional.of(loadMockSchemaResponse("Person.json")));
 
             Entry entry = maximalPerson();
             entry.getAttributes().put("start", "1745, July");
@@ -261,7 +261,7 @@ public class ValidationServiceTest {
         @Test
         public void throwsValidationExceptionOnWikiqidValueInconsistency() {
             Mockito.when(schemaClient.getType(Mockito.anyString()))
-                    .thenReturn(loadMockSchemaResponse("Person.json"));
+                    .thenReturn(Optional.of(loadMockSchemaResponse("Person.json")));
 
             Entry entry = maximalPerson();
             entry.getAttributes().put("wikiqid", "P1234");
@@ -282,7 +282,7 @@ public class ValidationServiceTest {
         @Test
         public void throwsValidationExceptionOnNumberValueInconsistency() {
             Mockito.when(schemaClient.getType(Mockito.anyString()))
-                    .thenReturn(loadMockSchemaResponse("Person.json"));
+                    .thenReturn(Optional.of(loadMockSchemaResponse("Person.json")));
 
             Entry entry = maximalPerson();
             entry.getAttributes().put("height", "178");

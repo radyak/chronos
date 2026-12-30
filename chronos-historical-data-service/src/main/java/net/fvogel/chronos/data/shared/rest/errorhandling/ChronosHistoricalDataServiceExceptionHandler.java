@@ -14,8 +14,8 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
 import java.time.LocalDateTime;
+import java.util.Collections;
 import java.util.List;
-import java.util.Map;
 
 @RestControllerAdvice
 public class ChronosHistoricalDataServiceExceptionHandler extends RestExceptionHandler {
@@ -46,7 +46,7 @@ public class ChronosHistoricalDataServiceExceptionHandler extends RestExceptionH
                 error.getPath(),
                 error.getConstraint().toString(),
                 error.getConstraint().i18n(),
-                Map.of("value", error.getValue())
+                Collections.singletonMap("value", error.getValue())
         );
     }
 

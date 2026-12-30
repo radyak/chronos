@@ -1,18 +1,26 @@
 package net.fvogel.chronos.wiki.client;
 
+import net.fvogel.chronos.commons.exception.RemoteServiceException;
+import net.fvogel.chronos.commons.exception.RemoteServiceUnavailableException;
 import net.fvogel.chronos.commons.lang.SupportedLanguage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
 import org.springframework.test.web.client.ResponseCreator;
 import org.springframework.web.client.RestClient;
 
+import java.net.SocketTimeoutException;
+
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.hamcrest.Matchers.allOf;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.client.match.MockRestRequestMatchers.requestTo;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withException;
+import static org.springframework.test.web.client.response.MockRestResponseCreators.withStatus;
 import static org.springframework.test.web.client.response.MockRestResponseCreators.withSuccess;
 
 class WikipediaApiClientTest {
@@ -67,6 +75,22 @@ class WikipediaApiClientTest {
         client.queryWikipediaArticleByTitle(HOSTILE_TITLE, SupportedLanguage.EN);
 
         server.verify();
+    }
+
+    @Test
+    void errorStatusIsRemoteServiceError() {
+        server.expect(requestTo(startsWith("https://www.wikidata.org/"))).andRespond(withStatus(HttpStatus.TOO_MANY_REQUESTS));
+
+        assertThatThrownBy(() -> client.getEntityByQid("Q1", SupportedLanguage.EN)).isInstanceOf(RemoteServiceException.class);
+    }
+
+    @Test
+    void timeoutIsRemoteServiceUnavailable() {
+        server.expect(requestTo(startsWith("https://www.wikidata.org/")))
+                .andRespond(withException(new SocketTimeoutException("Read timed out")));
+
+        assertThatThrownBy(() -> client.getEntityByQid("Q1", SupportedLanguage.EN))
+                .isInstanceOf(RemoteServiceUnavailableException.class);
     }
 
     private void expectRequest(String prefix, String encodedPart) {

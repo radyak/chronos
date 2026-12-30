@@ -6,6 +6,7 @@ import net.fvogel.chronos.commons.lang.SupportedLanguage;
 import net.fvogel.chronos.wiki.client.WikipediaApiClient;
 import net.fvogel.chronos.wiki.config.caching.CachingConfig;
 import net.fvogel.chronos.wiki.dto.WikipediaPageDto;
+import net.fvogel.chronos.wiki.dto.WikipediaQueryDto;
 import net.fvogel.chronos.wiki.dto.WikipediaQueryResultDto;
 import net.fvogel.chronos.wiki.dto.getentities.WikipediaEntityDto;
 import net.fvogel.chronos.wiki.dto.getentities.WikipediaEntityResultDto;
@@ -21,6 +22,7 @@ import org.springframework.stereotype.Service;
 
 import java.util.Collections;
 import java.util.List;
+import java.util.Optional;
 import java.util.regex.Pattern;
 
 @Service
@@ -28,7 +30,9 @@ public class WikipediaService {
 
     private static final Logger logger = LoggerFactory.getLogger(WikipediaService.class);
 
-    /** A Wikidata item id, e.g. {@code Q1234}. */
+    /**
+     * A Wikidata item id, e.g. {@code Q1234}.
+     */
     private static final Pattern QID_PATTERN = Pattern.compile("^Q\\d+$");
 
     private final WikipediaApiClient apiClient;
@@ -81,22 +85,24 @@ public class WikipediaService {
         if (lang == null) {
             lang = SupportedLanguage.EN;
         }
-        WikipediaEntityResultDto entityByQid = this.apiClient.getEntityByQid(qid, lang);
-        try {
-            WikipediaEntityDto entityDto = entityByQid.getEntities().get(qid);
-            WikipediaSiteLinkDto siteLinkDto = entityDto.getSitelinks().get(lang + "wiki");
+        String siteLinkKey = lang + "wiki";
+        WikipediaEntityResultDto wikipediaEntityResultDto = this.apiClient.getEntityByQid(qid, lang);
+        String title = Optional.ofNullable(wikipediaEntityResultDto)
+                .map(WikipediaEntityResultDto::getEntities)
+                .map(entities -> entities.get(qid))
+                .map(WikipediaEntityDto::getSitelinks)
+                .map(sitelinks -> sitelinks.get(siteLinkKey))
+                .map(WikipediaSiteLinkDto::getTitle)
+                .orElseThrow(NotFoundException::new);
 
-            WikipediaQueryResultDto queryResultDto = this.apiClient.queryWikipediaArticleByTitle(siteLinkDto.getTitle(), lang);
+        WikipediaQueryResultDto wikipediaQueryResultDto = this.apiClient.queryWikipediaArticleByTitle(title, lang);
+        WikipediaPageDto page = Optional.ofNullable(wikipediaQueryResultDto)
+                .map(WikipediaQueryResultDto::getQuery)
+                .map(WikipediaQueryDto::getPages)
+                .flatMap(pages -> pages.values().stream().findFirst())
+                .orElseThrow(NotFoundException::new);
 
-            WikipediaPageDto wikipediaPageDto = queryResultDto.getQuery().getPages().entrySet().stream()
-                    .findFirst()
-                    .orElseThrow(NotFoundException::new)
-                    .getValue();
-
-            return WikipediaModelMapper.mapToWikipediaSummary(wikipediaPageDto);
-        } catch (NullPointerException e) {
-            throw new NotFoundException();
-        }
+        return WikipediaModelMapper.mapToWikipediaSummary(page);
     }
 
 }

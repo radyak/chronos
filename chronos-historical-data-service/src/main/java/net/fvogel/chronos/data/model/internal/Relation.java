@@ -1,5 +1,6 @@
 package net.fvogel.chronos.data.model.internal;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
 
 import java.util.HashMap;
@@ -8,11 +9,18 @@ import java.util.Objects;
 
 @Data
 public class Relation {
+
     String elementId;
+
     String startElementId;
+
     String endElementId;
+
     String type;
+
     Map<String, Object> attributes = new HashMap<>();
+
+    @JsonProperty("_meta") // Named explicitly: Jackson 3 doesn't derive a property from the accessor {@code get_meta()}.
     MetaInfo _meta = new MetaInfo();
 
     @Override
