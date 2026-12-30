@@ -20,7 +20,8 @@ public class UniqueValidator {
     public void validate(TypePO typePO) {
         List<ValidationError> errors = new ArrayList<>();
 
-        if (hasDuplicateKey(typePO)) {
+        boolean keyIsTaken = hasDuplicateKey(typePO);
+        if (keyIsTaken) {
             errors.add(new ValidationError("key", "Unique", I18nConstants.Errors.DUPLICATE_KEY));
         }
 
@@ -65,6 +66,10 @@ public class UniqueValidator {
             }
         }
 
+        // Duplicates within the type itself make the request invalid, which takes precedence over the conflict
+        if (keyIsTaken && errors.size() == 1) {
+            throw new TypeConflictException(errors);
+        }
         if (!errors.isEmpty()) {
             throw new ValidationException(errors);
         }

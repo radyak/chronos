@@ -4,6 +4,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import net.fvogel.chronos.commons.rest.exceptionhandling.ErrorResponse;
 import net.fvogel.chronos.commons.rest.exceptionhandling.ErrorResponseErrorDetail;
 import net.fvogel.chronos.commons.rest.exceptionhandling.RestExceptionHandler;
+import net.fvogel.chronos.data.exception.EntryConflictException;
 import net.fvogel.chronos.data.exception.SchemaValidationException;
 import net.fvogel.chronos.data.model.validation.ValidationError;
 import org.slf4j.Logger;
@@ -25,6 +26,16 @@ public class ChronosHistoricalDataServiceExceptionHandler extends RestExceptionH
     @ExceptionHandler(SchemaValidationException.class)
     public ResponseEntity<ErrorResponse> handleSchemaValidationException(SchemaValidationException ex, HttpServletRequest req) {
         logger.debug("Encountered error while validating data: {}", ex.getMessage(), ex);
+        return toValidationErrorResponse(HttpStatus.BAD_REQUEST, "Data is not valid", ex, req);
+    }
+
+    @ExceptionHandler(EntryConflictException.class)
+    public ResponseEntity<ErrorResponse> handleEntryConflictException(EntryConflictException ex, HttpServletRequest req) {
+        logger.debug("Encountered conflict with stored data: {}", ex.getMessage(), ex);
+        return toValidationErrorResponse(HttpStatus.CONFLICT, "Data conflicts with existing data", ex, req);
+    }
+
+    private ResponseEntity<ErrorResponse> toValidationErrorResponse(HttpStatus status, String message, SchemaValidationException ex, HttpServletRequest req) {
         List<ErrorResponseErrorDetail> errors = ex.getValidationErrors()
                 .stream()
                 .map(this::mapValidationError)
@@ -32,12 +43,12 @@ public class ChronosHistoricalDataServiceExceptionHandler extends RestExceptionH
 
         ErrorResponse err = new ErrorResponse(
                 LocalDateTime.now(),
-                HttpStatus.BAD_REQUEST.value(),
+                status.value(),
                 errors,
-                "Data is not valid",
+                message,
                 req.getRequestURI()
         );
-        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(err);
+        return ResponseEntity.status(status).body(err);
     }
 
     private ErrorResponseErrorDetail mapValidationError(ValidationError error) {

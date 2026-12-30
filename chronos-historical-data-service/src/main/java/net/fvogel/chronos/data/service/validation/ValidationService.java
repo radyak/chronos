@@ -3,6 +3,7 @@ package net.fvogel.chronos.data.service.validation;
 import net.fvogel.chronos.commons.model.schema.SchemaResponse;
 import net.fvogel.chronos.commons.model.schema.Type;
 import net.fvogel.chronos.data.client.SchemaClient;
+import net.fvogel.chronos.data.exception.EntryConflictException;
 import net.fvogel.chronos.data.exception.SchemaValidationException;
 import net.fvogel.chronos.data.model.internal.Entry;
 import net.fvogel.chronos.data.model.validation.ValidationError;
@@ -18,6 +19,7 @@ import java.util.Set;
 
 import static net.fvogel.chronos.data.model.validation.ValidationConstraint.NO_UNKNOWN_TYPE;
 import static net.fvogel.chronos.data.model.validation.ValidationConstraint.TYPE_REQUIRED;
+import static net.fvogel.chronos.data.model.validation.ValidationConstraint.UNIQUE;
 
 
 @Service
@@ -57,6 +59,10 @@ public class ValidationService {
             errors.forEach(err -> {
                 logger.warn("{}={} <- violates: {}", err.getPath(), err.getValue(), err.getConstraint());
             });
+            // Any other error makes the request invalid by itself, which takes precedence over the conflict
+            if (errors.stream().allMatch(err -> err.getConstraint() == UNIQUE)) {
+                throw new EntryConflictException(errors);
+            }
             throw new SchemaValidationException(errors);
         }
     }

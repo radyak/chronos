@@ -92,7 +92,7 @@ public class AdminDataApiCreateEntryIntegrationTest extends BaseIntegrationTest 
                             .header("Authorization", adminAuthHeader())
                             .contentType(MediaType.APPLICATION_JSON)
                     )
-                    .andExpect(status().isBadRequest())
+                    .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.errors.length()").value(1))
                     .andExpect(jsonPath("$.errors.[0].field").value("key"))
                     .andExpect(jsonPath("$.errors.[0].constraint").value("UNIQUE"));
@@ -176,7 +176,7 @@ public class AdminDataApiCreateEntryIntegrationTest extends BaseIntegrationTest 
     public class ValidationTest {
 
         @Test
-        void throwsBadRequestOnDuplicateKey() throws Exception {
+        void throwsConflictOnDuplicateKey() throws Exception {
             assertTrue(dataService.findByKey("vespasian").isPresent());
 
             Entry entry = maximalPerson();
@@ -186,11 +186,25 @@ public class AdminDataApiCreateEntryIntegrationTest extends BaseIntegrationTest 
                             .header("Authorization", adminAuthHeader())
                             .contentType(MediaType.APPLICATION_JSON)
                     )
-                    .andExpect(status().isBadRequest())
+                    .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.errors.length()").value(1))
                     .andExpect(jsonPath("$.errors.[0].field").value("key"))
                     .andExpect(jsonPath("$.errors.[0].constraint").value("UNIQUE"))
                     .andExpect(jsonPath("$.errors.[0].arguments.value").value("vespasian"));
+        }
+
+        @Test
+        void throwsBadRequestOnDuplicateKeyWithOtherErrors() throws Exception {
+            Entry entry = maximalPerson();
+            entry.getAttributes().put("key", "vespasian");
+            entry.getAttributes().put("height", "not a number");
+            mvc.perform(post("/api/data/admin")
+                            .content(objectMapper.writeValueAsString(entry))
+                            .header("Authorization", adminAuthHeader())
+                            .contentType(MediaType.APPLICATION_JSON)
+                    )
+                    .andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors.length()").value(2));
         }
 
         @Test

@@ -97,14 +97,30 @@ public class AdminApiTypeCreationIntegrationTest extends BaseIntegrationTest {
                         .header("Authorization", adminAuthHeader())
                         .contentType(MediaType.APPLICATION_JSON)
                 )
-                .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.status").value(400))
-                .andExpect(jsonPath("$.message").value("Data is not valid"))
+                .andExpect(status().isConflict())
+                .andExpect(jsonPath("$.status").value(409))
+                .andExpect(jsonPath("$.message").value("Data conflicts with existing data"))
                 .andExpect(jsonPath("$.errors.length()").value(1))
                 .andExpect(jsonPath("$.errors[0].field").value("key"))
                 .andExpect(jsonPath("$.errors[0].constraint").value("Unique"))
                 .andExpect(jsonPath("$.errors[0].message").value("org.chronos.schema.error.duplicate-key"))
                 .andExpect(jsonPath("$.errors[0].arguments").doesNotExist());
+    }
+
+    @Test
+    void invalidTypeWithAlreadyExistingKeyIsABadRequest() throws Exception {
+        TypePO type = type().withKey("Territory")
+                .withAttribute(createMinimalTypeAttribute("isIncidental"))
+                .withAttribute(createMinimalTypeAttribute("isIncidental"))
+                .build();
+
+        mvc.perform(post("/api/schema/admin/types")
+                        .content(objectMapper.writeValueAsString(type))
+                        .header("Authorization", adminAuthHeader())
+                        .contentType(MediaType.APPLICATION_JSON)
+                )
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.length()").value(3));
     }
 
     @Test
