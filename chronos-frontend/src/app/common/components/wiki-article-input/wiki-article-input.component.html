@@ -3,14 +3,14 @@
     </chronos-wikipedia-article-info>
 </ng-template>
 
-<div class="form-control">
+<!-- A disabled fieldset disables the input in it and gets the disabled style of .form-control -->
+<fieldset class="form-control" [disabled]="disabled()">
 
     <input
         type="text"
         class="borderless"
         placeholder="Type to search for Wiki articles ..."
         name="search"
-        [disabled]="disabled()"
         [(ngModel)]="_selectedArticle"
         (ngModelChange)="onSelect($event)"
         [ngbTypeahead]="onSearch"
@@ -33,4 +33,4 @@
         </div>
     }
 
-</div>
+</fieldset>

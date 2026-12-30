@@ -1,61 +1,66 @@
 <div [formGroup]="form()">
-    @switch (attribute().type) {
-        @case (STRING) {
-            <input [attr.aria-label]="'Specify ' + attribute().key"
-                class="form-control"
-                [formControlName]="attribute().key!"
-                [id]="attribute().key"
-                [name]="attribute().key"
-                type="text"
-                [class.is-invalid]="isInvalid()"
-                >
-        }
-        @case (NUMBER) {
-            <input [attr.aria-label]="'Specify ' + attribute().key"
-                class="form-control"
-                [formControlName]="attribute().key!"
-                [id]="attribute().key"
-                [name]="attribute().key"
-                type="number"
-                [class.is-invalid]="isInvalid()"
-                >
-        }
-        @case (ENUM) {
-            <!-- TODO: Use ng bootstrap select to support multiple ([mutliple]="..." or [attr.mutliple]="..." is not working) -->
-            <select [attr.aria-label]="'Select ' + attribute().key"
-                    class="form-select"
-                    [formControlName]="attribute().key!"
-                    [id]="attribute().key"
-                    [name]="attribute().key"
-                    [class.is-invalid]="isInvalid()"
-                    >
-                <option [value]="null"></option>
-                @for(option of attribute().allowedValues; track option) {
-                    <option [value]="option">
-                        {{ option }}
-                    </option>
-                }
-            </select>
-        }
-        @case (DATENOTATION) {
-            <chronos-date-input 
-                [formControlName]="attribute().key!"
-                [id]="attribute().key"
-                [class.is-invalid]="isInvalid()">
-            </chronos-date-input>
-        }
-        @case (WIKIQID) {
-            <chronos-wiki-article-input
-                [formControlName]="attribute().key!"
-                [id]="attribute().key"
-                [class.is-invalid]="isInvalid()">
-            </chronos-wiki-article-input>
-        }
+  @switch (attribute().type) {
+    @case (STRING) {
+      <input
+        [attr.aria-label]="'Specify ' + attribute().key"
+        [class.is-invalid]="isInvalid()"
+        [formControlName]="attribute().key!"
+        [id]="attribute().key"
+        [name]="attribute().key"
+        class="form-control"
+        type="text"
+      />
     }
-
-    <div class="invalid-feedback">
-        @for (error of errors(); track error) {
-            {{ error }}
+    @case (NUMBER) {
+      <input
+        [attr.aria-label]="'Specify ' + attribute().key"
+        [class.is-invalid]="isInvalid()"
+        [formControlName]="attribute().key!"
+        [id]="attribute().key"
+        [name]="attribute().key"
+        class="form-control"
+        type="number"
+      />
+    }
+    @case (ENUM) {
+      <!-- TODO: Use ng bootstrap select to support multiple ([mutliple]="..." or [attr.mutliple]="..." is not working) -->
+      <select
+        [attr.aria-label]="'Select ' + attribute().key"
+        [class.is-invalid]="isInvalid()"
+        [formControlName]="attribute().key!"
+        [id]="attribute().key"
+        [name]="attribute().key"
+        class="form-select"
+      >
+        <option [value]="null"></option>
+        @for (option of attribute().allowedValues; track option) {
+          <option [value]="option">
+            {{ option }}
+          </option>
         }
-    </div>
+      </select>
+    }
+    @case (DATENOTATION) {
+      <chronos-date-input
+        [class.is-invalid]="isInvalid()"
+        [formControlName]="attribute().key!"
+        [id]="attribute().key"
+      >
+      </chronos-date-input>
+    }
+    @case (WIKIQID) {
+      <chronos-wiki-article-input
+        [class.is-invalid]="isInvalid()"
+        [formControlName]="attribute().key!"
+        [id]="attribute().key"
+      >
+      </chronos-wiki-article-input>
+    }
+  }
+
+  <div class="invalid-feedback">
+    @for (error of errors(); track error) {
+      {{ error }}
+    }
+  </div>
 </div>

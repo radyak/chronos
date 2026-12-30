@@ -43,7 +43,7 @@ export class WikiArticleInputComponent implements ControlValueAccessor {
   protected loadedArticle = inject(WikiArticleService).getArticle(this.qid);
 
   // Form Control
-  public disabled = signal(false);
+  protected readonly disabled = signal(false);
   private formControlOnChange: Function = () => {};
   private formControlOnTouched: Function = () => {};
 

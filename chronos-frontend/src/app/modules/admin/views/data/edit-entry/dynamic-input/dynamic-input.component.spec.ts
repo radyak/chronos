@@ -33,15 +33,18 @@ describe('DynamicInputComponent', () => {
     SchemaAttributeTypeDTO.WIKIQID,
   ];
 
-  it.each(inputTypes)('disables all inputs of a disabled %s control', async type => {
-    const inputs = Array.from((await render(type, true)).querySelectorAll('input'));
+  it.each(inputTypes)('disables all inputs of a disabled %s control and their box', async type => {
+    const element = await render(type, true);
+    const inputs = Array.from(element.querySelectorAll('input'));
     expect(inputs.length).toBeGreaterThan(0);
-    expect(inputs.every(input => input.disabled)).toBe(true);
+    expect(inputs.every(input => input.matches(':disabled'))).toBe(true);
+    // Bootstrap's disabled style applies to the element with .form-control, which may wrap the inputs
+    expect(element.querySelector('.form-control')?.matches(':disabled')).toBe(true);
   });
 
   it.each(inputTypes)('leaves the inputs of an enabled %s control editable', async type => {
     const inputs = Array.from((await render(type, false)).querySelectorAll('input'));
-    expect(inputs.some(input => input.disabled)).toBe(false);
+    expect(inputs.some(input => input.matches(':disabled'))).toBe(false);
   });
 
   it.each(inputTypes)('shows backend errors of a %s attribute', async type => {
