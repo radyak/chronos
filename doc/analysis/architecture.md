@@ -208,7 +208,7 @@ Suggested order: security quick fixes (S-1, S-3, S-6) → data-integrity fixes (
 
 ### Frontend
 - **[C-10] 🔴 Edits to type-specific attributes are discarded on save.** **(resolved)** `fe/modules/admin/views/data/edit-entry/edit-entry.component.ts:182-196`: `save()` → `updateType()` copies back only keys contained in `defaultAttributes`.
-- **[C-11] 🔴 Cancelling a delete still leaves the page.** **(resolved)** `admin-data.service.ts:34-53`, `admin-schema.service.ts:71-91`: dismissal handler returns `undefined`, so the promise resolves and callers `back()` (`edit-entry.component.ts:175-179`, `edit-type.component.ts:239-241`). → Typed result `'deleted' | 'cancelled'`.
+- **[C-11] 🔴 Cancelling a delete still leaves the page.** **(resolved)** `admin-data.service.ts:34-53`, `admin-schema.service.ts:71-91`: dismissal handler returns `undefined`, so the promise resolves and callers `back()` (`edit-entry.component.ts:175-179`, `edit-type.component.ts:239-241`). → `confirm()` returns a boolean; components ask, services only delete.
 - **[C-12] 🔴 Route-scoped `HTTP_INTERCEPTORS` never run.** **(resolved)** `fe/modules/admin/admin.routes.ts:19-31` registers `AdminErrorInterceptor`/`AuthInterceptor` in route providers; root `HttpClient` reads interceptors from the root injector only. Tokens are attached by the library's default interceptor anyway; admin error toasts never fire. → Delete `AuthInterceptor`; functional `HttpInterceptorFn` via `provideHttpClient(withInterceptors([...]))`.
 - **[C-21] 🟠 Signal/form state bugs.**
   - `edit-entry` rebuilds its `FormGroup` inside a `computed` on every `entry.update()`, losing dirty/touched state (`:121-124`)

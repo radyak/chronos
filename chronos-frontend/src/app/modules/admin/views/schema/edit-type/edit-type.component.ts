@@ -217,73 +217,66 @@ export class EditTypeComponent {
     );
   }
 
-  protected cancel(): void {
-    this.adminConfirmService.confirm(
+  protected async cancel(): Promise<void> {
+    const confirmed = await this.adminConfirmService.confirm(
       'Confirm Cancel Edit',
       'Do you want to cancel editing this schema type and leave without saving?'
-    ).then(
-      () => {
-        this.back()
-      },
-      () => {
-        // Nothing todo
-      }
-    )
+    );
+    if (confirmed) {
+      this.back();
+    }
   }
 
-  protected delete(): void {
+  protected async delete(): Promise<void> {
     const type = this.typeResource.value();
     if (!type) {
       return;
     }
-    firstValueFrom(this.schemaService.deleteType(type)).then(
-      (result) => {
-        if (result === 'deleted') {
-          this.back();
-        }
-      },
-      (err) => {
-        // Nothing todo
-      }
+    const confirmed = await this.adminConfirmService.confirm(
+      `Confirm Delete ${type.key}`,
+      `Do you want to delete schema type ${type.key}?`
     );
+    if (!confirmed) {
+      return;
+    }
+    this.schemaService.deleteType(type).subscribe({
+      next: () => this.back(),
+      error: () => {
+        // The service has notified about the error; stay on the page
+      }
+    });
   }
 
-  protected deleteAttribute(attribute: SchemaAttributeAO): void {
-    this.adminConfirmService.confirm(
+  protected async deleteAttribute(attribute: SchemaAttributeAO): Promise<void> {
+    const confirmed = await this.adminConfirmService.confirm(
       `Delete Attribute`,
       `Do you want to delete attribute '${attribute.key}'?`
-    ).then(
-      () => {
-        const type = this.typeResource.value();
-        let index = type?.attributes?.indexOf(attribute);
-        if (index === undefined || index === -1) {
-          return;
-        }
-        type?.attributes?.splice(index, 1);
-      },
-      () => {
-        // Nothing todo
-      }
-    )
+    );
+    if (!confirmed) {
+      return;
+    }
+    const type = this.typeResource.value();
+    const index = type?.attributes?.indexOf(attribute);
+    if (index === undefined || index === -1) {
+      return;
+    }
+    type?.attributes?.splice(index, 1);
   }
 
-  protected deleteRelation(relation: SchemaRelationAO): void {
-    this.adminConfirmService.confirm(
+  protected async deleteRelation(relation: SchemaRelationAO): Promise<void> {
+    const confirmed = await this.adminConfirmService.confirm(
       `Delete Relation`,
       `Do you want to delete relation '${relation.key} (-> ${relation.target?.key})'?`
-    ).then(
-      () => {
-        const type = this.typeResource.value();
-        let index = type?.relations?.indexOf(relation);
-        if (index === undefined || index === -1) {
-          return;
-        }
-        type?.relations?.splice(index, 1);
-      },
-      () => {
-        // Nothing todo
-      }
-    )
+    );
+    if (!confirmed) {
+      return;
+    }
+    const type = this.typeResource.value();
+    const index = type?.relations?.indexOf(relation);
+    if (index === undefined || index === -1) {
+      return;
+    }
+    type?.relations?.splice(index, 1);
   }
 
   protected back(): void {

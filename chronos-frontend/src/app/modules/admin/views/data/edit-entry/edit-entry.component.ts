@@ -155,36 +155,36 @@ export class EditEntryComponent {
     );
   }
 
-  protected cancel() {
-    this.adminConfirmService.confirm(
+  protected async cancel(): Promise<void> {
+    const confirmed = await this.adminConfirmService.confirm(
       'Confirm Cancel Edit',
       'Do you want to cancel editing this entry and leave without saving?'
-    ).then(
-      () => {
-        this.back()
-      },
-      () => {
-        // Nothing todo
-      }
-    )
+    );
+    if (confirmed) {
+      this.back();
+    }
   }
 
   protected back(): void {
     this.router.navigate(['..'], { relativeTo: this.route })
   }
 
-  protected delete() {
+  protected async delete(): Promise<void> {
     const entry = this.entry();
-    firstValueFrom(this.adminDataService.delete(entry)).then(
-      (result) => {
-        if (result === 'deleted') {
-          this.back();
-        }
-      },
-      () => {
+    const key = entry.attributes['key'];
+    const confirmed = await this.adminConfirmService.confirm(
+      `Confirm Delete ${key}`,
+      `Do you want to delete data entry ${key}, including its relations?`
+    );
+    if (!confirmed) {
+      return;
+    }
+    this.adminDataService.delete(entry).subscribe({
+      next: () => this.back(),
+      error: () => {
         // The service has notified about the error; stay on the page
       }
-    );
+    });
   }
 
   protected updateType(): void {

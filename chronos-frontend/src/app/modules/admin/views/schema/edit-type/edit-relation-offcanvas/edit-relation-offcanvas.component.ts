@@ -138,23 +138,20 @@ export class EditRelationOffcanvasComponent {
     })
   }
 
-  protected deleteAttribute(attribute: SchemaAttributeAO): void {
-    this.adminConfirmService.confirm(
+  protected async deleteAttribute(attribute: SchemaAttributeAO): Promise<void> {
+    const confirmed = await this.adminConfirmService.confirm(
       `Delete Attribute`,
       `Do you want to delete attribute '${attribute.key}'?`
-    ).then(
-      () => {
-        const relation = this.relation();
-        let index = relation?.attributes?.indexOf(attribute);
-        if (index === undefined || index === -1) {
-          return;
-        }
-        relation?.attributes?.splice(index, 1);
-      },
-      () => {
-        // Nothing todo
-      }
-    )
+    );
+    if (!confirmed) {
+      return;
+    }
+    const relation = this.relation();
+    const index = relation?.attributes?.indexOf(attribute);
+    if (index === undefined || index === -1) {
+      return;
+    }
+    relation?.attributes?.splice(index, 1);
   }
 
   protected hasBackendError(field: string): boolean {

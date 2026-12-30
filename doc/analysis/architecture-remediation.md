@@ -94,7 +94,8 @@ Frontend
 - [x] [C-10] Saving an entry keeps the type-specific attributes (`EntryFormMapper`). A failed save no longer rebuilds
   the
   form. *Not yet:* array attributes still have single-value inputs, so changing one is rejected by HDS (`IS_ARRAY`).
-- [x] [C-11] Delete dialogs return `'deleted' | 'cancelled'`; all four callers only leave or reload on `'deleted'`.
+- [x] [C-11] `AdminConfirmService.confirm()` returns a boolean instead of rejecting on cancel. The components ask for
+  confirmation and only leave or reload after a successful delete; the services only delete and notify.
 - [x] [C-12] Functional `httpErrorInterceptor` (`core/api`) in the root `provideHttpClient`, for all requests;
   `AuthInterceptor` deleted. `withInterceptorsFromDi()` stays, because the token interceptor of `OAuthModule` needs it.
 - [x] [C-22] Small UI defects: `setDisabledState`, negative `valueRange` limits (`parseValueRange`), backend errors on

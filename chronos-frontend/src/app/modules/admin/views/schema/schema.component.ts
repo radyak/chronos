@@ -2,11 +2,11 @@ import { Component, inject, signal } from '@angular/core';
 import { ActivatedRoute, Router, RouterModule } from '@angular/router';
 import { FaIconLibrary, FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { fas } from '@fortawesome/free-solid-svg-icons';
-import { firstValueFrom } from 'rxjs';
 import { SchemaTypeAO } from 'src/app/common/model/schema/admin/type.ao';
 import { isBright } from 'src/app/common/util/color-brightness.function';
 import { IconConstants } from '../../../../common/constants/icon.constants';
 import { CREATE_ROUTE_KEYWORD } from '../../admin.routes';
+import { AdminConfirmService } from '../../services/admin-confirm.service';
 import { AdminSchemaService } from '../../services/admin-schema.service';
 
 @Component({
@@ -22,6 +22,7 @@ export class SchemaComponent{
 
   // Injected dependencies
   protected schemaService = inject(AdminSchemaService);
+  private adminConfirmService = inject(AdminConfirmService);
   protected router = inject(Router);
   protected route = inject(ActivatedRoute);
   protected faLib = inject(FaIconLibrary);
@@ -45,17 +46,20 @@ export class SchemaComponent{
     this.router.navigate([type.key], { relativeTo: this.route });
   }
 
-  protected deleteType(type: SchemaTypeAO): void {
-    firstValueFrom(this.schemaService.deleteType(type)).then(
-      (result) => {
-        if (result === 'deleted') {
-          this.reloadTrigger.update(v => v + 1);
-        }
-      },
-      () => {
+  protected async deleteType(type: SchemaTypeAO): Promise<void> {
+    const confirmed = await this.adminConfirmService.confirm(
+      `Confirm Delete ${type.key}`,
+      `Do you want to delete schema type ${type.key}?`
+    );
+    if (!confirmed) {
+      return;
+    }
+    this.schemaService.deleteType(type).subscribe({
+      next: () => this.reloadTrigger.update(v => v + 1),
+      error: () => {
         // The service has notified about the error
       }
-    );
+    });
   }
 
   protected isBright(hexColor?: string): boolean {

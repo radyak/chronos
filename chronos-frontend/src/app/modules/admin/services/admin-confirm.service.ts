@@ -10,11 +10,16 @@ export class AdminConfirmService {
   constructor(private modal: NgbModal) {
   }
 
-  public confirm(title: string, message: string): Promise<any> {
+  /**
+   * Asks the user to confirm an action.
+   *
+   * @returns true if confirmed; false if cancelled, i.e. dismissed in any way
+   */
+  public confirm(title: string, message: string): Promise<boolean> {
     const modalRef = this.modal.open(AdminConfirmModal, { ariaLabelledBy: 'modal-basic-title' })
     modalRef.componentInstance.title = title;
     modalRef.componentInstance.message = message;
-    return modalRef.result
+    return modalRef.result.then(() => true, () => false);
   }
 
 }

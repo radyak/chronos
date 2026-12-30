@@ -5,13 +5,14 @@ import { ElementAttributePipe } from 'src/app/common/util/element-attribute.pipe
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, Router } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
-import { firstValueFrom, map } from 'rxjs';
+import { map } from 'rxjs';
 import { SortByComponent } from 'src/app/common/components/sort-by/sort-by.component';
 import { SortOrder } from 'src/app/common/model/data/common/sort-order.dto';
 import { LoadingComponent } from 'src/app/common/components/loading/loading.component';
 import { IconConstants } from 'src/app/common/constants/icon.constants';
 import { FontAwesomeModule } from '@fortawesome/angular-fontawesome';
 import { CREATE_ROUTE_KEYWORD } from '../../../admin.routes';
+import { AdminConfirmService } from '../../../services/admin-confirm.service';
 import { AdminDataService } from '../../../services/admin-data.service';
 import { EntryDTO } from 'src/app/common/model/data/response/entry.dto';
 
@@ -42,6 +43,7 @@ export class DataOverviewComponent {
   // Injected Dependencies
   protected historicalDataService = inject(HistoricalDataService);
   protected adminDataService = inject(AdminDataService);
+  private adminConfirmService = inject(AdminConfirmService);
   private route = inject(ActivatedRoute);
   private router = inject(Router);
 
@@ -140,18 +142,24 @@ export class DataOverviewComponent {
     this.router.navigate([key], { relativeTo: this.route });
   }
 
-  protected deleteEntry(entry: EntryDTO): void {
-      firstValueFrom(this.adminDataService.delete(entry)).then(
-        (result) => {
-          if (result === 'deleted') {
-            this.data.reload();
-            this.statistics.reload();
-          }
-        },
-        () => {
-          // The service has notified about the error
-        }
-      );
+  protected async deleteEntry(entry: EntryDTO): Promise<void> {
+    const key = entry.attributes['key'];
+    const confirmed = await this.adminConfirmService.confirm(
+      `Confirm Delete ${key}`,
+      `Do you want to delete data entry ${key}, including its relations?`
+    );
+    if (!confirmed) {
+      return;
+    }
+    this.adminDataService.delete(entry).subscribe({
+      next: () => {
+        this.data.reload();
+        this.statistics.reload();
+      },
+      error: () => {
+        // The service has notified about the error
+      }
+    });
   }
 
 }
