@@ -28,7 +28,8 @@ It does **not** mean building frameworks for variants nobody asked for (YAGNI).
   dumping grounds.
 - Comments explain *why*, never *what*. No commented-out code, no dead code, no stale TODOs (link an issue:
   `TODO(GH-123)`).
-- Prefer immutability: Java `record`s for the shared model and value objects, `readonly`/signals in TypeScript. No in-place mutation of
+- Prefer immutability: Java `record`s for the shared model and value objects, `readonly`/signals in TypeScript. No
+  in-place mutation of
   shared state.
 - One way of doing a thing per module. Consistency with neighbouring code beats a local improvement; repo-wide style
   changes are their own commit/PR.
@@ -60,7 +61,8 @@ It does **not** mean building frameworks for variants nobody asked for (YAGNI).
 
 **Two kinds of model**
 
-- **Shared domain model** — the *lingua franca*, for now in `chronos-commons` (`net.fvogel.chronos.commons.model.<area>`,
+- **Shared domain model** — the *lingua franca*, for now in `chronos-commons` (
+  `net.fvogel.chronos.commons.model.<area>`,
   e.g. `schema`, `data`, `query`, `wiki`). Services use it to talk to each other *and* to the UI: request and response
   bodies of every REST endpoint, inter-service clients, and the frontend's domain model (§5) [L-3, L-5, X-1]. There are
   no per-service request/response DTOs for data the shared model can represent. A service that needs a new concept on
@@ -115,13 +117,13 @@ net.fvogel.chronos.<service>
 `business` itself imports neither Spring Web, JPA, Neo4j, Jackson nor HTTP types. It may use the shared model, whose
 Jackson annotations are only serialization hints.
 
-| Layer         | Must                                                                                                                                                                         | Must not                                                                                                                                                                         |
-|---------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| `rest`        | validate input (Bean Validation, bounds like `@Max` on page size), bind and return the shared model, delegate                                                                | contain business logic, query assembly or graph traversal [L-3, L-6]; bind `*PO` or internal-model objects as bodies [L-1]; define custom DTOs for data the shared model carries |
-| `service`     | own the unit of work (`org.springframework…@Transactional`, `readOnly` for reads) [C-1, C-15]; reset server-owned fields on input; orchestrate rules and ports               | build queries, know driver/HTTP types [L-2]                                                                                                                                      |
-| `business`    | hold the domain rules (and an internal model where justified); throw framework-free exceptions                                                                               | carry `@ResponseStatus`, Jackson or JPA annotations itself [L-7]; depend on `persistence`, `config` or web types [L-13]                                                          |
-| `persistence` | encapsulate the store; accept and return shared- or internal-model types; use bind parameters (`Cypher.parameter`)                                                           | leak `Result`, `Record`, `Node`, `Statement` or `*PO` upward [L-2]; annotate the shared model for persistence; mutate the objects passed in [C-9]                                |
-| `client`      | set timeouts, encode URIs (`UriComponentsBuilder`), map remote errors to domain exceptions (→ 502/503) [R-1, S-3]; return the shared model or map third-party payloads into it | return raw third-party payloads to the service                                                                                                                                  |
+| Layer         | Must                                                                                                                                                                           | Must not                                                                                                                                                                         |
+|---------------|--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `rest`        | validate input (Bean Validation, bounds like `@Max` on page size), bind and return the shared model, delegate                                                                  | contain business logic, query assembly or graph traversal [L-3, L-6]; bind `*PO` or internal-model objects as bodies [L-1]; define custom DTOs for data the shared model carries |
+| `service`     | own the unit of work (`org.springframework…@Transactional`, `readOnly` for reads) [C-1, C-15]; reset server-owned fields on input; orchestrate rules and ports                 | build queries, know driver/HTTP types [L-2]                                                                                                                                      |
+| `business`    | hold the domain rules (and an internal model where justified); throw framework-free exceptions                                                                                 | carry `@ResponseStatus`, Jackson or JPA annotations itself [L-7]; depend on `persistence`, `config` or web types [L-13]                                                          |
+| `persistence` | encapsulate the store; accept and return shared- or internal-model types; use bind parameters (`Cypher.parameter`)                                                             | leak `Result`, `Record`, `Node`, `Statement` or `*PO` upward [L-2]; annotate the shared model for persistence; mutate the objects passed in [C-9]                                |
+| `client`      | set timeouts, encode URIs (`UriComponentsBuilder`), map remote errors to domain exceptions (→ 502/503) [R-1, S-3]; return the shared model or map third-party payloads into it | return raw third-party payloads to the service                                                                                                                                   |
 
 **Endpoints**
 
@@ -192,10 +194,12 @@ src/app/
 **Dependency direction:** `features → core, common/ui`; `common/ui → theme` only. `common` and `core` never import from
 `features` [L-9]; features don't import each other. Where shared UI needs feature behaviour, inject an abstract port.
 
-- **Domain model**: the frontend uses the backend's shared domain model as its own domain model. It is generated from the
+- **Domain model**: the frontend uses the backend's shared domain model as its own domain model. It is generated from
+  the
   services' OpenAPI specs, not hand-written, and clients send and receive it directly. There is no second DTO/AO layer
   next to it [X-1, L-11]. Fields are non-optional where the backend guarantees a value.
-- **Components** render and delegate. Mapping, parsing and business rules live in tested mappers/services. Where the domain
+- **Components** render and delegate. Mapping, parsing and business rules live in tested mappers/services. Where the
+  domain
   model doesn't fit a view (form values, graph nodes), the feature uses its own shape, mapped from and to the domain
   model in such a mapper (`EntryFormMapper`) [L-12]. Elsewhere components use the domain model directly.
 - **HTTP** only in clients, with `HttpParams` (never string-interpolated URLs) [L-10].
@@ -213,8 +217,7 @@ src/app/
 
 - Every service uses the shared, parameterised security filter chain: public paths `permitAll()`, admin path prefix and
   role from config [X-4].
-- Profiles that weaken security (`no-security`, test JWT minting, H2 console) never ship in production artifacts — they
-  live in test sources or are guarded by a fail-fast check [S-1, S-2].
+- Code that weakens security must be encapsulated so that it must be activated explicitly, e.g. by profile.
 - All anonymous inputs are bounded (page size, result limits, query depth) and property names are validated against the
   schema [S-4].
 - No secrets in code, properties or compose files beyond clearly local-dev defaults.

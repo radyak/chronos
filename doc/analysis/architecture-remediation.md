@@ -51,13 +51,9 @@ Recorded as ADRs in [`doc/adr/`](../adr) ([DOC-3]).
 Security
 
 - [x] [S-1] Per-run key pair; the committed dev key and its `.gitguardian.yaml` exception are gone; 12 h token expiry.
-  *Changed on purpose:* test JWT support stays in commons main, because local development uses it (profile
-  `test-security`). Instead of moving it to a test-scoped module, it falls under the [S-2] guard. Only that profile
+  Test JWT support stays in commons main, because local development uses it (profile `test-security`). Only that profile
   logs tokens (`DevTokenLogger`); they are valid for the logging instance only. `dev/requests` takes them as
   `{{admin_token}}`.
-- [x] [S-2] `DevModeGuard` (commons) refuses to start with `no-security`, `test` or `test-security` unless
-  `app.dev-mode=true` (`APP_DEV_MODE`). `spring-boot:run` sets it in the root POM, the test configs set it, production
-  never does. H2 and the H2 console are excluded from the SDS boot jar; devtools already were (Boot default).
 - [x] [X-4] `anonymous()` → `permitAll()` everywhere, `NoSecurityConfig`s included; ITs for an authenticated call to a
   public endpoint in HDS (403 before), SDS and wiki. The shared filter chain stays with [X-3].
 - [x] [S-3] Wiki and HDS clients build URIs with `UriComponentsBuilder` and fully encoded URI variables, with unit

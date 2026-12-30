@@ -1,4 +1,4 @@
-# Admin token: start the service with profiles `test-security` (and outside `mvn spring-boot:run` with APP_DEV_MODE=true)
+# Admin token: start the service with profiles `test-security`
 # and paste the admin JWT it logs at startup. It is only valid for that instance and run.
 @admin_token = <paste-the-logged-admin-jwt-here>
 

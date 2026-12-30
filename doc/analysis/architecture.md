@@ -31,7 +31,7 @@ Findings were collected by four parallel focused reviews (HDS; SDS + commons + w
 
 | # | Topic | Finding | Ref |
 |---|---|---|---|
-| 1 | Security | Dev RSA **private key + JWT minting beans ship in the main jar** of every service image; one profile (`test`/`test-security`) makes a service trust self-minted admin tokens (and it logs ~100-year admin JWTs). A `no-security` profile likewise opens admin endpoints. | [S-1], [S-2] |
+| 1 | Security | A **committed dev RSA private key** signs the self-minted admin tokens that a service trusts with the `test`/`test-security` profile, and ~100-year admin JWTs are logged. | [S-1] |
 | 2 | Extensibility / data integrity | **Additive-only schema evolution is not enforced** — PUT on a type can remove attributes or change types; a test even asserts removal works. | [E-1] |
 | 3 | Layering / models | **SDS binds JPA `*PO` entities directly to REST** instead of the shared model (clients can set ids → re-parent attributes of other types). **The HDS `service` package is really persistence** (Cypher-DSL, Neo4j driver types). HDS's entry/query model is private to HDS rather than part of the shared model, and server-owned fields of incoming entries are never reset. | [L-1], [L-2], [L-3] |
 | 4 | Correctness | HDS writes are **not transactional** (raw auto-commit sessions despite `@Transactional`); create accepts client `elementId`/`_meta` (duplicate keys possible); missing mandatory attribute → **500** (NPE in `Map.of`); **array attributes of any type other than ENUM are always rejected**. | [C-1]–[C-4], [C-23] |
@@ -42,7 +42,7 @@ Findings were collected by four parallel focused reviews (HDS; SDS + commons + w
 | 9 | Build | Stack age: Spring Boot 3.5 / Java 17 / springdoc 2.2.0 (likely incompatible with Boot 3.5) *(verify)*; HDS doesn't inherit the root POM; heavy POM duplication. | [B-1]–[B-4] |
 | 10 | Ops basics | **No actuator/health endpoints** anywhere; Traefik dashboard `insecure: true`; no healthchecks in compose/Docker. | [O-1], [S-6] |
 
-Suggested order: security quick fixes (S-1, S-2, S-3, S-6) → data-integrity fixes (C-1..C-4, E-1, L-1) → frontend correctness (C-10..C-12) → structural refactorings (HDS layout, contracts module, attribute-type SPI) → test infrastructure → build/ops hygiene.
+Suggested order: security quick fixes (S-1, S-3, S-6) → data-integrity fixes (C-1..C-4, E-1, L-1) → frontend correctness (C-10..C-12) → structural refactorings (HDS layout, contracts module, attribute-type SPI) → test infrastructure → build/ops hygiene.
 
 ---
 
@@ -228,8 +228,7 @@ Suggested order: security quick fixes (S-1, S-2, S-3, S-6) → data-integrity fi
 
 ## 5. Security
 
-- **[S-1] 🔴 Token-minting capability ships in production artifacts.** **(resolved** differently: stays in main for local development, behind the [S-2] guard, with a per-run key pair; see the remediation plan**)** `chronos-commons/src/main/resources/dev-jwt-private.key`, `commons/security/TestSecurityConfig.java:21-44`, `TestJwtGenerator.java:23-54` live in **main** sources → in every jar/image; activating `test`/`test-security` installs a `JwtDecoder` trusting the committed key; `TestJwtGenerator` logs user/admin JWTs valid ~100 years at INFO; `.gitguardian.yaml` suppresses the key. → Move to a `chronos-test-support` module / commons `test-jar` (`<scope>test</scope>`), generate key pairs per test run, remove token logging, short expiry.
-- **[S-2] 🔴 Security can be switched off by profile in production jars.** **(resolved:** `DevModeGuard`, H2 out of the boot jar**)** `{hds,sds,wiki}/config/security/NoSecurityConfig.java` + `application-no-security.properties`: `anyRequest().anonymous()/permitAll()` opens admin writes; only a `logger.warn`. SDS `in-memory-persistence` additionally enables the **H2 console** while H2 + devtools are runtime deps (`sds pom.xml:65-69,92-97`). → Move to test sources or add a fail-fast startup guard; H2/devtools out of the prod jar.
+- **[S-1] 🔴 Committed signing key and logged long-lived tokens.** **(resolved**, see the remediation plan**)** `chronos-commons/src/main/resources/dev-jwt-private.key`, `commons/security/TestSecurityConfig.java:21-44`, `TestJwtGenerator.java:23-54`: activating `test`/`test-security` installs a `JwtDecoder` trusting the committed key; `TestJwtGenerator` logs user/admin JWTs valid ~100 years at INFO; `.gitguardian.yaml` suppresses the key. → Generate key pairs per run, restrict token logging, short expiry.
 - **[S-3] 🟠 Unencoded user input in outbound URLs.** **(resolved** for wiki and HDS; the FE `api-unique-validator` stays with [L-10]**)** Wiki `client/WikipediaApiClient.java:30-39,56-61,79-88` concatenates `title`/`qid` (only `startsWith("Q")` checked) → parameter injection into Wikipedia API calls, `{}` breaks URI-template parsing → 500. HDS `SchemaClient` concatenates the client-supplied label. FE `api-unique-validator` ([L-10]). → `UriComponentsBuilder`/URI variables, strict `^Q\d+$`.
 - **[S-4] 🟠 Unbounded / unvalidated anonymous queries.**
   - HDS `Pagination.pageSize` has no `@Max`, and `(page-1)*pageSize` can overflow into a negative SKIP
@@ -388,7 +387,7 @@ Reverse index for `.claude/rules/architecture.md`: which findings violate which 
 
 | Rule section | Findings |
 |---|---|
-| §1 Priorities: correct & secure | [C-1]–[C-4], [C-10]–[C-13], [C-23], [S-1], [S-2] |
+| §1 Priorities: correct & secure | [C-1]–[C-4], [C-10]–[C-13], [C-23], [S-1] |
 | §1/§2 KISS & readability | [E-5], [E-6], [X-7], [M-1], [M-2], [M-3] |
 | §2 SOLID (S, I, D) | [L-4], [L-6], [E-4], [L-12] |
 | §2 Transparency (magic values, fail loudly, server-owned data, config, logging) | [E-8], [C-2], [C-3], [C-9], [C-20], [C-22], [X-8], [M-3], [S-7] |
@@ -404,7 +403,7 @@ Reverse index for `.claude/rules/architecture.md`: which findings violate which 
 | §5 Components, state, Angular style | [L-12], [C-10]–[C-12], [C-21], [C-22], [X-5] |
 | §5 UI / design system, a11y | [X-7], [M-5] |
 | §5 Dev/mock code out of prod | [X-6], [S-5] |
-| §6 Security by design | [S-1]–[S-6], [X-4] |
+| §6 Security by design | [S-1], [S-3]–[S-6], [X-4] |
 | §7 Testing | [T-1]–[T-7] |
 
 Not covered by the rule (out of scope for code design; tracked here only): build [B-*], delivery [D-*], docs [DOC-*], and the aspects in §11.

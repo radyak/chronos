@@ -41,7 +41,7 @@ Quasi-microservices behind a Traefik gateway; every backend is an independent Sp
 | `chronos-historical-data-service` (HDS) | 8010 | `/api/data` — entries & relations, list/mesh queries, validation against the schema | Neo4j (Cypher-DSL) |
 | `chronos-wiki-service` | 8050 | `/api/wiki` — Wikipedia/Wikidata lookup & summaries | none (cached) |
 | `chronos-ui-service` | 8040 | `/api/ui` — public web app config (`app-config.json`) and jumbotron images | filesystem |
-| `chronos-commons` | — | shared domain model (lingua franca; today only `model.schema.*`), error handling, JWT auth converter, dev/test JWT support and `DevModeGuard` | — |
+| `chronos-commons` | — | shared domain model (lingua franca; today only `model.schema.*`), error handling, JWT auth converter, dev/test JWT support | — |
 | `chronos-dev-auth` | 7020 | mock OAuth2 server for local dev only | — |
 
 Key flows:
@@ -91,7 +91,7 @@ API docs per service: `/v3/api-docs`, `/swagger-ui/index.html` — only served w
 ## Operations
 
 - **Config is env-var first** (`APP_*`, `PORT`), with Spring properties as the local-dev fallback; see `doc/deployment.md` for the auth and DB variables.
-- **Spring profiles** (dev/test only). `no-security`, `test` and `test-security` weaken security: `DevModeGuard` (commons) refuses to start with them unless `app.dev-mode=true` (`APP_DEV_MODE`). `mvn spring-boot:run` sets it (root POM) and so do the test configs; in an IDE run configuration set it yourself; production never sets it.
+- **Spring profiles** (dev/test only). `no-security`, `test` and `test-security` weaken security. Nothing enforces that at startup, so never activate them in production.
   - `no-security`
   - `dev-security` (JWKS from the mock server)
   - `test-security`/`test` (JWTs signed with a key pair generated per run; `test-security` logs a user and an admin token at startup for `dev/requests`)

@@ -18,8 +18,7 @@ Set some properties, such as log levels, for debugging.
 Activates components and configs to generate and validate JWTs locally & for tests. The key pair is generated on every
 start; a user and an admin token are logged at startup and are valid for that run only.
 
-The profiles `no-security`, `test-security` and `test` require `APP_DEV_MODE=true` (see `DevModeGuard` in
-`chronos-commons`); `mvn spring-boot:run` sets it.
+The profiles `no-security`, `test-security` and `test` weaken security and must never be active in production.
 
 #### `in-memory-persistence`
 

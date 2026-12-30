@@ -18,7 +18,7 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
  * {@link TestJwtGenerator}) instead of those of an OAuth server.
  * <p>
  * The key pair is generated on every start and never leaves memory, so a token is only valid for the instance that
- * issued it. {@link DevModeGuard} keeps these profiles out of production.
+ * issued it. These profiles must never be active in production.
  */
 @Configuration
 @Profile({"test", "test-security"})

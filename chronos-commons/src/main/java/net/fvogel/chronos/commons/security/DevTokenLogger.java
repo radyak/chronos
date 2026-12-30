@@ -15,8 +15,8 @@ import java.util.Set;
  * {@code dev/requests/*.http}) against this instance.
  * <p>
  * Logging tokens is acceptable here, and only here, because they are signed with a key pair that exists only in this
- * instance's memory and expire after {@link TestJwtGenerator#VALIDITY}; {@link DevModeGuard} keeps the profile out of
- * production. Tests use the {@code test} profile and get no token logging.
+ * instance's memory and expire after {@link TestJwtGenerator#VALIDITY}. The profile must never be active in production.
+ * Tests use the {@code test} profile and get no token logging.
  */
 @Component
 @Profile("test-security")
