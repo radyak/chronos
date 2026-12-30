@@ -47,8 +47,13 @@ export class SchemaComponent{
 
   protected deleteType(type: SchemaTypeAO): void {
     firstValueFrom(this.schemaService.deleteType(type)).then(
+      (result) => {
+        if (result === 'deleted') {
+          this.reloadTrigger.update(v => v + 1);
+        }
+      },
       () => {
-        this.reloadTrigger.update(v => v + 1);
+        // The service has notified about the error
       }
     );
   }

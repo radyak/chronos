@@ -207,15 +207,15 @@ Suggested order: security quick fixes (S-1, S-2, S-3, S-6) → data-integrity fi
 - **[C-20] 🟠 Wiki: `catch (NullPointerException)` as control flow** **(resolved)** (`WikipediaService.java:81-95`), which hides real bugs. ui-service `ImagesController.java:22-30`: `assert files != null` is a no-op in prod, giving NPE / `nextInt(0)` → 500, and reads the whole file per request.
 
 ### Frontend
-- **[C-10] 🔴 Edits to type-specific attributes are discarded on save.** `fe/modules/admin/views/data/edit-entry/edit-entry.component.ts:182-196`: `save()` → `updateType()` copies back only keys contained in `defaultAttributes`.
-- **[C-11] 🔴 Cancelling a delete still leaves the page.** `admin-data.service.ts:34-53`, `admin-schema.service.ts:71-91`: dismissal handler returns `undefined`, so the promise resolves and callers `back()` (`edit-entry.component.ts:175-179`, `edit-type.component.ts:239-241`). → Typed result `'deleted' | 'cancelled'`.
-- **[C-12] 🔴 Route-scoped `HTTP_INTERCEPTORS` never run.** `fe/modules/admin/admin.routes.ts:19-31` registers `AdminErrorInterceptor`/`AuthInterceptor` in route providers; root `HttpClient` reads interceptors from the root injector only. Tokens are attached by the library's default interceptor anyway; admin error toasts never fire. → Delete `AuthInterceptor`; functional `HttpInterceptorFn` via `provideHttpClient(withInterceptors([...]))`.
+- **[C-10] 🔴 Edits to type-specific attributes are discarded on save.** **(resolved)** `fe/modules/admin/views/data/edit-entry/edit-entry.component.ts:182-196`: `save()` → `updateType()` copies back only keys contained in `defaultAttributes`.
+- **[C-11] 🔴 Cancelling a delete still leaves the page.** **(resolved)** `admin-data.service.ts:34-53`, `admin-schema.service.ts:71-91`: dismissal handler returns `undefined`, so the promise resolves and callers `back()` (`edit-entry.component.ts:175-179`, `edit-type.component.ts:239-241`). → Typed result `'deleted' | 'cancelled'`.
+- **[C-12] 🔴 Route-scoped `HTTP_INTERCEPTORS` never run.** **(resolved)** `fe/modules/admin/admin.routes.ts:19-31` registers `AdminErrorInterceptor`/`AuthInterceptor` in route providers; root `HttpClient` reads interceptors from the root injector only. Tokens are attached by the library's default interceptor anyway; admin error toasts never fire. → Delete `AuthInterceptor`; functional `HttpInterceptorFn` via `provideHttpClient(withInterceptors([...]))`.
 - **[C-21] 🟠 Signal/form state bugs.**
   - `edit-entry` rebuilds its `FormGroup` inside a `computed` on every `entry.update()`, losing dirty/touched state (`:121-124`)
   - `edit-type` reads the route signal once (`:65`), so navigation doesn't reload
   - in-place mutation of resource values (`type.attributes[i] = …`, `splice`, `push`) never notifies signals and only works under zone CD (`edit-type.component.ts:145-150,186-191,260,279`, `edit-relation-offcanvas.ts:129-134,152`, `edit-attribute-dialog.ts:151,160-161`)
   - untyped forms, `toAO(formData: any)`
-- **[C-22] 🟠 UI behaviour defects.**
+- **[C-22] 🟠 UI behaviour defects.** **(resolved** except for the repeated `allTypes()` requests, which wait for the `SchemaStore`**)**
   - `setDisabledState` is empty in `date-input`/`wiki-article-input` (`:75-77`, `:86-88`), so non-changeable attributes stay editable
   - `valueRange.split('-')` breaks negative years (`entry-attribute-form.service.ts:36-43`)
   - specific-attribute block lacks `[disabled]`/`[backendErrors]`, so backend errors are never shown (`edit-entry.component.html:120-161`)
@@ -350,7 +350,7 @@ Suggested order: security quick fixes (S-1, S-2, S-3, S-6) → data-integrity fi
   - `doc/issues.md` covers H2 `LocalDate`
   - `doc/structure.md` and `release-notes.md` are empty
   - the SDS README references a non-existent `docker-compose.dev.yaml`/`chronos-sds`
-  - `proxy.conf.json` targets `chronos-sds`/`chronos-hds:8080`
+  - `proxy.conf.json` targets `chronos-sds`/`chronos-hds:8080` **(resolved:** targets the local gateway**)**
 
   → Per-service env-var tables generated from `application.properties`; delete or fill stubs.
 - **[DOC-3] 🟢 Architecture decisions are scattered.** Decisions currently live in `CLAUDE.md`, phase notes and READMEs. → Introduce lightweight ADRs (`doc/adr/NNNN-*.md`) for e.g. additive-only evolution enforcement, attribute-type SPI, shared domain model vs. internal models, OpenAPI codegen, per-service roles, EDTF storage normalisation.

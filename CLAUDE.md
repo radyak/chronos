@@ -74,7 +74,7 @@ Frontend (`chronos-frontend/`, Node 24 per CI):
 npm ci
 npm run build            # production build into dist/chronos-frontend
 npm run start:dev        # dev server, dev auth mode
-npm run start:mock       # mocked auth + proxy.conf.json
+npm run start:mock       # mocked auth; proxies /api to the local gateway
 npm test                 # Vitest via @angular/build:unit-test (watch mode; CI: npm test -- --watch=false)
 ```
 
@@ -118,4 +118,4 @@ API docs per service: `/v3/api-docs`, `/swagger-ui/index.html` — only served w
 
 - `doc/development.md` still describes the old monolith setup (frontend WebJar as a backend Maven dependency, one shared Neo4j) — no backend depends on `chronos-frontend` any more; it is packaged as its own nginx image.
 - `doc/deployment.md` describes Postgres as *the* datastore; that applies to SDS only, HDS is Neo4j.
-- `doc/structure.md` is an empty stub. `chronos-frontend/proxy.conf.json` targets `chronos-sds`/`chronos-hds`, which are not the container names in `docker-compose.yaml` (`schema`/`data`), and `docker-compose.dev-cluster.yaml` still deploys the old single `radyak/chronos` monolith image against a Neo4j container configured with Postgres volumes.
+- `doc/structure.md` is an empty stub. `docker-compose.dev-cluster.yaml` still deploys the old single `radyak/chronos` monolith image against a Neo4j container configured with Postgres volumes.

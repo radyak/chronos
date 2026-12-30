@@ -1,4 +1,4 @@
-import {Component, EventEmitter, forwardRef, input, Input, Output, signal} from '@angular/core';
+import {Component, computed, EventEmitter, forwardRef, input, Input, Output, signal} from '@angular/core';
 
 import {NgbModule} from "@ng-bootstrap/ng-bootstrap";
 import {ControlValueAccessor, FormsModule, NG_VALUE_ACCESSOR} from "@angular/forms";
@@ -32,7 +32,9 @@ interface EditDate {
 export class DateInputComponent implements ControlValueAccessor {
 
   // Properties
-  public disabled = input(false);
+  public readonly disabled = input(false);
+  private readonly disabledByForm = signal(false);
+  protected readonly isDisabled = computed(() => this.disabled() || this.disabledByForm());
   private formControlOnChange: Function = () => {};
   private formControlOnTouched: Function = () => {};
 
@@ -49,7 +51,7 @@ export class DateInputComponent implements ControlValueAccessor {
     this._editDate = editDate;
     this.update();
   }
-  
+
 
   @Input()
   set date(date: string | undefined) {
@@ -72,8 +74,8 @@ export class DateInputComponent implements ControlValueAccessor {
     this.formControlOnTouched = fn;
   }
 
-  setDisabledState?(isDisabled: boolean): void {
-    // this.disabled.set(isDisabled);
+  setDisabledState(isDisabled: boolean): void {
+    this.disabledByForm.set(isDisabled);
   }
 
   protected update() {

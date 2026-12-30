@@ -1,4 +1,4 @@
-import {Component, Input} from '@angular/core';
+import {Component, inject, Input} from '@angular/core';
 import {RouterModule} from "@angular/router";
 import {NgbModule} from "@ng-bootstrap/ng-bootstrap";
 import {CommonModule} from "@angular/common";
@@ -35,8 +35,13 @@ export class NavbarComponent {
   @Input()
   menuItems: Array<MenuItem> = [];
 
-  constructor(private authService: AuthService) {
-  }
+  private readonly authService = inject(AuthService);
+
+  // A field, so that the async pipe keeps one subscription instead of a new one per change detection
+  protected readonly userName$: Observable<string> = this.authService.profile$.pipe(
+    filter(profile => !!profile),
+    map(profile => profile.name)
+  );
 
   isLoggedIn(): boolean {
     return this.authService.isLoggedIn();
@@ -44,14 +49,5 @@ export class NavbarComponent {
 
   logout(): void {
     this.authService.logout();
-  }
-
-  userName$(): Observable<string | undefined> {
-    return this.authService.profile$.pipe(
-        filter(profile => !!profile),
-        map(profile => {
-          return profile.name
-        })
-    );
   }
 }

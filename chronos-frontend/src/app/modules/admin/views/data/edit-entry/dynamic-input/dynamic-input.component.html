@@ -40,13 +40,15 @@
         @case (DATENOTATION) {
             <chronos-date-input 
                 [formControlName]="attribute().key!"
-                [id]="attribute().key">
+                [id]="attribute().key"
+                [class.is-invalid]="isInvalid()">
             </chronos-date-input>
         }
         @case (WIKIQID) {
             <chronos-wiki-article-input
                 [formControlName]="attribute().key!"
-                [id]="attribute().key">
+                [id]="attribute().key"
+                [class.is-invalid]="isInvalid()">
             </chronos-wiki-article-input>
         }
     }

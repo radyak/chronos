@@ -237,8 +237,10 @@ export class EditTypeComponent {
       return;
     }
     firstValueFrom(this.schemaService.deleteType(type)).then(
-      () => {
-        this.back();
+      (result) => {
+        if (result === 'deleted') {
+          this.back();
+        }
       },
       (err) => {
         // Nothing todo

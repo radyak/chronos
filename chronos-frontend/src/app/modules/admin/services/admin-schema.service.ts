@@ -1,5 +1,6 @@
 import { computed, inject, Injectable, ResourceRef, signal, Signal } from '@angular/core';
 import { AdminConfirmService } from './admin-confirm.service';
+import { DeleteResult } from './delete-result.model';
 import { catchError, firstValueFrom, from, map, Observable, of, tap } from 'rxjs';
 import { SchemaTypeAO } from 'src/app/common/model/schema/admin/type.ao';
 import { TypeMapper } from 'src/app/common/model/schema/mappers/type.mapper';
@@ -67,25 +68,24 @@ export class AdminSchemaService {
     );
   }
 
-  public deleteType(type: SchemaTypeAO): Observable<void> {
+  public deleteType(type: SchemaTypeAO): Observable<DeleteResult> {
     return from(
       this.confirmService.confirm(
         `Confirm Delete ${type.key}`,
         `Do you want to delete schema type ${type?.key}?`
       ).then(
-        () =>
+        (): Promise<DeleteResult> =>
           firstValueFrom(this.adminSchemaClient.deleteType(type)).then(
             () => {
               this.notificationService.success(`Type "${type.key}" deleted successfully`);
+              return 'deleted';
             },
             (err) => {
               this.notificationService.error(`Error while deleting type "${type.key}"`);
               throw new Error("Type not deleted");
             }
           ),
-        () => {
-          // Nothing todo
-        }
+        (): DeleteResult => 'cancelled'
       )
     );
   }

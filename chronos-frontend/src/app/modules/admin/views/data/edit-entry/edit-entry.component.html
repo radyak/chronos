@@ -128,7 +128,6 @@
                   <div class="col-sm-8">
                       <chronos-dynamic-input [attribute]="attr"
                                              [form]="form()"
-                                             [disabled]="!isNew() && !attr.isChangeable"
                                              [backendErrors]="backendErrors()">
                       </chronos-dynamic-input>
                   </div>
@@ -153,7 +152,8 @@
                   </label>
                   <div class="col-sm-8">
                       <chronos-dynamic-input [attribute]="attr"
-                                             [form]="form()">
+                                             [form]="form()"
+                                             [backendErrors]="backendErrors()">
                       </chronos-dynamic-input>
                   </div>
               </div>

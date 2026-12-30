@@ -21,6 +21,7 @@ import { AdminDataService } from '../../../services/admin-data.service';
 import { AdminSchemaService } from '../../../services/admin-schema.service';
 import { DynamicInputComponent } from './dynamic-input/dynamic-input.component';
 import { EntryAttributeFormService } from './entry-attribute-form.service';
+import { EntryFormMapper } from './entry-form.mapper';
 import { RelationDTO } from 'src/app/common/model/data/response/relation.dto';
 
 @Component({
@@ -138,9 +139,11 @@ export class EditEntryComponent {
 
   // Methods
   protected save(returnAfterSave: boolean = false) {
-    this.updateType();
-    firstValueFrom(this.adminDataService.save(this.entry())).then(
+    // The entry signal is only updated on success: it rebuilds the form
+    const changedEntry = EntryFormMapper.toEntry(this.entry(), this.form().getRawValue(), this.selectedType());
+    firstValueFrom(this.adminDataService.save(changedEntry)).then(
       (entry) => {
+        this.backendErrors.set([]);
         this.entry.set(entry);
         if (returnAfterSave) {
           this.back();
@@ -173,31 +176,23 @@ export class EditEntryComponent {
   protected delete() {
     const entry = this.entry();
     firstValueFrom(this.adminDataService.delete(entry)).then(
+      (result) => {
+        if (result === 'deleted') {
+          this.back();
+        }
+      },
       () => {
-        this.back();
+        // The service has notified about the error; stay on the page
       }
     );
   }
 
   protected updateType(): void {
-    const attributes = this.form().getRawValue();
-    const type = this.typeForm?.getRawValue().type;
-    if (type) {
-      this.entry.update(e => ({ ...e, labels: [this.typeForm?.getRawValue().type] }));
+    const typeKey = this.typeForm?.getRawValue().type;
+    if (!typeKey) {
+      return;
     }
-    const typeDefinition = this.selectedType();
-    const reusableAttributes = (typeDefinition?.defaultAttributes ?? []).map(typeAttr => typeAttr.key);
-    const filteredAttributes = Object.keys(attributes)
-      .filter(key => reusableAttributes.includes(key))
-      .reduce((obj: Record<string, any>, key) => {
-        obj[key] = attributes[key];
-        return obj;
-      }, {});
-    this.entry.update(e => ({ ...e, attributes: { ...e.attributes, ...filteredAttributes } }));
+    this.entry.set(EntryFormMapper.changeType(this.entry(), this.form().getRawValue(), this.selectedType(), typeKey));
   }
-
-  // protected selectedElementsChange(selectedElements: Array<EntryDTO | RelationDTO>): void {
-  //   console.log('Selected elements in edit-entry:', selectedElements);
-  // }
 
 }

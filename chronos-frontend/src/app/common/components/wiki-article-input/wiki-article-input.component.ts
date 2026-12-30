@@ -83,8 +83,8 @@ export class WikiArticleInputComponent implements ControlValueAccessor {
     this.formControlOnTouched = fn;
   }
 
-  public setDisabledState?(isDisabled: boolean): void {
-    // this.disabled.set(isDisabled);
+  public setDisabledState(isDisabled: boolean): void {
+    this.disabled.set(isDisabled);
   }
 
   protected onSelect(article: WikipediaArticleInfo) {

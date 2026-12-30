@@ -5,6 +5,7 @@ import { EntryDTO } from 'src/app/common/model/data/response/entry.dto';
 import { ErrorResponseDTO } from 'src/app/common/model/error-response.dto';
 import { AdminDataClient } from '../clients/admin-data.client';
 import { AdminConfirmService } from './admin-confirm.service';
+import { DeleteResult } from './delete-result.model';
 
 @Injectable({
   providedIn: 'root',
@@ -29,26 +30,25 @@ export class AdminDataService {
     );
   }
 
-  public delete(entry: EntryDTO): Observable<void> {
+  public delete(entry: EntryDTO): Observable<DeleteResult> {
     const entryKey = entry.attributes['key'];
     return from(
       this.confirmService.confirm(
         `Confirm Delete ${entryKey}`,
         `Do you want to delete data entry ${entryKey}, including its relations?`
       ).then(
-        () =>
+        (): Promise<DeleteResult> =>
           firstValueFrom(this.adminDataClient.deleteEntry(entryKey)).then(
             () => {
               this.notificationService.success(`Entry "${entryKey}" deleted successfully`);
+              return 'deleted';
             },
             (err) => {
               this.notificationService.error(`Error while deleting entry "${entryKey}"`);
               throw new Error("Entry not deleted");
             }
           ),
-        () => {
-          // Nothing todo
-        }
+        (): DeleteResult => 'cancelled'
       )
     );
   }

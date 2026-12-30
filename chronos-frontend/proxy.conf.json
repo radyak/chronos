@@ -1,11 +1,6 @@
 {
-  "/api/schema/*": {
-    "target": "http://chronos-sds:8090/",
-    "secure": false,
-    "changeOrigin": true
-  },
-  "/api/*": {
-    "target": "http://chronos-hds:8080/",
+  "/api": {
+    "target": "http://localhost:5000",
     "secure": false,
     "changeOrigin": true
   }

@@ -18,13 +18,13 @@ clean-up pass of [phase 4](../plan/phase%204%20-%20first%20release.md), Stage 1.
 
 Recorded as ADRs in [`doc/adr/`](../adr) ([DOC-3]).
 
-| ADR | Decision | Affects |
-|---|---|---|
-| [0001](../adr/0001-put-replaces-entries.md) | Entry updates are a full replacement (PUT); optimistic locking via `ETag`/`If-Match` | 4 |
-| [0002](../adr/0002-one-type-per-entry.md) | An entry has exactly one type; the shared model carries `type` instead of `labels` | 4 |
-| [0003](../adr/0003-attribute-type-catalogue.md) | One attribute-type catalogue in commons; per-concern handlers verified complete against it; shared conformance fixtures | 5 |
-| [0004](../adr/0004-no-api-versions-yet.md) | No API versions while everything deploys together; later in the path, `/api/<service>/v<n>` | — |
-| [0005](../adr/0005-spring-boot-4-java-25.md) | Spring Boot 4 and Java 25, right after the safety net | 1 |
+| ADR                                             | Decision                                                                                                                | Affects |
+|-------------------------------------------------|-------------------------------------------------------------------------------------------------------------------------|---------|
+| [0001](../adr/0001-put-replaces-entries.md)     | Entry updates are a full replacement (PUT); optimistic locking via `ETag`/`If-Match`                                    | 4       |
+| [0002](../adr/0002-one-type-per-entry.md)       | An entry has exactly one type; the shared model carries `type` instead of `labels`                                      | 4       |
+| [0003](../adr/0003-attribute-type-catalogue.md) | One attribute-type catalogue in commons; per-concern handlers verified complete against it; shared conformance fixtures | 5       |
+| [0004](../adr/0004-no-api-versions-yet.md)      | No API versions while everything deploys together; later in the path, `/api/<service>/v<n>`                             | —       |
+| [0005](../adr/0005-spring-boot-4-java-25.md)    | Spring Boot 4 and Java 25, right after the safety net                                                                   | 1       |
 
 ## 1. Safety net and platform
 
@@ -95,10 +95,16 @@ Backend
 
 Frontend
 
-- [ ] [C-10] Saving an entry keeps the type-specific attributes.
-- [ ] [C-11] Delete dialogs return `'deleted' | 'cancelled'`.
-- [ ] [C-12] Functional interceptors in the root `provideHttpClient`; `AuthInterceptor` deleted.
-- [ ] [C-22] Small UI defects (`setDisabledState`, negative-year `valueRange`, backend errors, arrowheads, `start:mock`).
+- [x] [C-10] Saving an entry keeps the type-specific attributes (`EntryFormMapper`). A failed save no longer rebuilds
+  the
+  form. *Not yet:* array attributes still have single-value inputs, so changing one is rejected by HDS (`IS_ARRAY`).
+- [x] [C-11] Delete dialogs return `'deleted' | 'cancelled'`; all four callers only leave or reload on `'deleted'`.
+- [x] [C-12] Functional `adminErrorInterceptor` in the root `provideHttpClient`, limited to the admin APIs;
+  `AuthInterceptor` deleted. `withInterceptorsFromDi()` stays, because the token interceptor of `OAuthModule` needs it.
+- [x] [C-22] Small UI defects: `setDisabledState`, negative `valueRange` limits (`parseValueRange`), backend errors on
+  all
+  entry inputs, arrowheads, navbar user name, `start:mock` (proxies `/api` to the local gateway). The repeated
+  `allTypes()` requests remain for the schema store in section 6.
 
 ## 3. SDS and the shared schema model
 
@@ -147,7 +153,8 @@ Follows ADR 0003.
 - [ ] [X-1] [L-11] Domain model generated from the services' OpenAPI specs; `*.dto.ts`/`*.ao.ts` removed; typed query
   serializer.
 - [ ] [L-9] [L-10] `core/api`, `core/domain`, `features/*`; HTTP only in clients; import rules enforced by lint.
-- [ ] [X-5] [X-6] [S-5] `bootstrapApplication`, lazy admin, `AuthPort`, dev/mock code via file replacement, role-checking
+- [ ] [X-5] [X-6] [S-5] `bootstrapApplication`, lazy admin, `AuthPort`, dev/mock code via file replacement,
+  role-checking
   guard.
 - [ ] [L-12] [C-21] Form mappers out of components; immutable signal updates; typed forms.
 
@@ -163,11 +170,11 @@ Follows ADR 0003.
 
 Not done on this branch. Listed so that nothing gets lost.
 
-| Finding | Stage |
-|---|---|
-| [X-7] design-system primitives, theme tokens; [M-5] a11y/i18n | 2 — Design system & UI kit |
-| [C-5] schema-typed filter values, sortable date normalisation | 3 — EDTF (typed conversion is prepared in section 4) |
-| [E-1] additive-only enforcement (`SchemaDiff` + `SchemaChangeRule`) | 5 — Schema governance |
-| [X-3] commons split into modules; [D-1]–[D-4] containers and CI; [T-7] coverage gates | before 10 — Release |
-| [O-1] observability, [P-1] scalability, data ops (§11) | 10 — Release / after |
-| API versions (ADR 0004) | when an independently deployed consumer appears |
+| Finding                                                                               | Stage                                                |
+|---------------------------------------------------------------------------------------|------------------------------------------------------|
+| [X-7] design-system primitives, theme tokens; [M-5] a11y/i18n                         | 2 — Design system & UI kit                           |
+| [C-5] schema-typed filter values, sortable date normalisation                         | 3 — EDTF (typed conversion is prepared in section 4) |
+| [E-1] additive-only enforcement (`SchemaDiff` + `SchemaChangeRule`)                   | 5 — Schema governance                                |
+| [X-3] commons split into modules; [D-1]–[D-4] containers and CI; [T-7] coverage gates | before 10 — Release                                  |
+| [O-1] observability, [P-1] scalability, data ops (§11)                                | 10 — Release / after                                 |
+| API versions (ADR 0004)                                                               | when an independently deployed consumer appears      |

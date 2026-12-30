@@ -26,7 +26,6 @@ export class DynamicInputComponent {
   // Inputs
   public attribute = input.required<SchemaAttributeAO>();
   public form = input.required<FormGroup>();
-  public disabled = input<boolean>(false);
   public backendErrors = input<ApiErrorDTO[]>();
 
   // Constants for template

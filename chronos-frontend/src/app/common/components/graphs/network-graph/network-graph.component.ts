@@ -1,4 +1,3 @@
-import { CommonModule } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component, effect, ElementRef,
@@ -21,7 +20,6 @@ import { EntryDTO } from 'src/app/common/model/data/response/entry.dto';
   selector: 'chronos-network-graph',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CommonModule,
     FormsModule
   ],
   templateUrl: './network-graph.component.html',
@@ -46,10 +44,11 @@ export class NetworkGraphComponent implements OnDestroy {
 
   config = defaultNetworkGraphConfig;
 
-  /** Unique relationship type names (used for SVG marker defs via *ngFor) */
-  get linkTypes(): string[] {
-    return [...new Set(this.graphData().links.map(l => l.type) ?? [])];
-  }
+  /**
+   * Links end at the center of the target node, below the node's circle. This moves the arrowhead (10 units long) back
+   * to the circle's edge, including the wider stroke of selected nodes.
+   */
+  protected readonly arrowRefX = 10 + this.config.nodes.radius + this.config.nodes.strokeWidth;
 
   private simulation!: d3.Simulation<GraphNode, GraphLink>;
   private resizeObserver!: ResizeObserver;
@@ -123,7 +122,7 @@ export class NetworkGraphComponent implements OnDestroy {
       .attr('stroke', this.config.links.color)
       .attr('stroke-width', this.config.links.width)
       .attr('stroke-opacity', this.config.links.opacity)
-      .attr('marker-end', d => `url(#arrow)`)
+      .attr('marker-end', 'url(#arrow)')
       .on('click', (_event, d) => {
           const clickedLink = this.graphData().links.find(l => l.id === d.id) ?? null;
           if (clickedLink?._element) {
@@ -241,7 +240,7 @@ export class NetworkGraphComponent implements OnDestroy {
     this.links
       .attr('stroke-width', d => isSelected(d) ? this.config.links.width * 2: this.config.links.width)
       .attr('stroke-opacity', d => isSelected(d) ? this.config.links.opacity * 2: this.config.links.opacity)
-      .attr('marker-end', d => `url(#arrow)`)
+      .attr('marker-end', 'url(#arrow)')
 
     this.nodeLabels
       .attr('font-weight', d => isSelected(d) ? this.config.text.fontWeight * 2: this.config.text.fontWeight);

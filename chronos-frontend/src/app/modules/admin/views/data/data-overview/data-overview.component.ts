@@ -142,8 +142,14 @@ export class DataOverviewComponent {
 
   protected deleteEntry(entry: EntryDTO): void {
       firstValueFrom(this.adminDataService.delete(entry)).then(
+        (result) => {
+          if (result === 'deleted') {
+            this.data.reload();
+            this.statistics.reload();
+          }
+        },
         () => {
-          this.updateQuery({})
+          // The service has notified about the error
         }
       );
   }

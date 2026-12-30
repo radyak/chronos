@@ -115,6 +115,9 @@
             },
             "development": {
               "buildTarget": "chronos-frontend:build:development"
+            },
+            "mock": {
+              "buildTarget": "chronos-frontend:build:mock"
             }
           },
           "defaultConfiguration": "development"

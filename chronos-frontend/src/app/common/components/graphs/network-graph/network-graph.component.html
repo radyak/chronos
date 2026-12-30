@@ -1,15 +1,15 @@
 <div class="graph-host" #host>
   <svg #svg class="graph-svg">
     <defs>
-      <!-- Arrow markers for relationship direction -->
+      <!-- Arrowhead for the relation direction; sized independently of the link's stroke width -->
       <marker
-        *ngFor="let type of linkTypes"
-        [id]="'arrow-' + type"
+        id="arrow"
         viewBox="0 -5 10 10"
-        refX="22"
+        [attr.refX]="arrowRefX"
         refY="0"
-        markerWidth="6"
-        markerHeight="6"
+        markerWidth="10"
+        markerHeight="10"
+        markerUnits="userSpaceOnUse"
         orient="auto"
       >
         <path d="M0,-5L10,0L0,5" [attr.fill]="config.links.color" />

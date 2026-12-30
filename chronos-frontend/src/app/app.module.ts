@@ -7,11 +7,12 @@ import {BrowserAnimationsModule} from "@angular/platform-browser/animations";
 import {NavbarComponent} from "./common/components/navbar/navbar.component";
 import {FooterComponent} from "./common/components/footer/footer.component";
 import {OAuthModule, OAuthService} from "angular-oauth2-oidc";
-import { provideHttpClient, withInterceptorsFromDi } from "@angular/common/http";
+import { provideHttpClient, withInterceptors, withInterceptorsFromDi } from "@angular/common/http";
 import {WebAppConfigService} from "./general/webconfig/web-app-config.service";
 import {environment} from "../environments/environment";
 import { AuthService } from './general/security/auth.service';
 import { AuthServiceMock } from './general/security/auth.service.mock';
+import { adminErrorInterceptor } from './modules/admin/interceptors/admin-error.interceptor';
 import { NotificationsComponent } from './common/components/notifications/notifications.component';
 
 @NgModule({
@@ -54,7 +55,11 @@ import { NotificationsComponent } from './common/components/notifications/notifi
             })(inject(WebAppConfigService));
         return initializerFn();
       }),
-        provideHttpClient(withInterceptorsFromDi())
+        provideHttpClient(
+            withInterceptors([adminErrorInterceptor]),
+            // Runs the token interceptor of OAuthModule, which is class-based
+            withInterceptorsFromDi()
+        )
     ]
 })
 export class AppModule { }

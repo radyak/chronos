@@ -1,6 +1,7 @@
 import { inject, Injectable } from '@angular/core';
 import { AsyncValidatorFn, FormBuilder, FormGroup, ValidatorFn, Validators } from '@angular/forms';
 import { SchemaTypeAO } from 'src/app/common/model/schema/admin/type.ao';
+import { parseValueRange } from 'src/app/common/util/value-range.function';
 import { UniquenessValidatorService } from 'src/app/common/validators/api-unique-validator';
 
 @Injectable({
@@ -34,12 +35,12 @@ export class EntryAttributeFormService {
         validators.push(Validators.pattern(attr.valuePattern));
       }
       if (attr.valueRange) {
-        const [min, max] = attr.valueRange.split('-');
-        if (min) {
-          validators.push(Validators.min(Number(min)));
+        const { min, max } = parseValueRange(attr.valueRange);
+        if (min !== undefined) {
+          validators.push(Validators.min(min));
         }
-        if (max) {
-          validators.push(Validators.max(Number(max)));
+        if (max !== undefined) {
+          validators.push(Validators.max(max));
         }
       }
       group[attr.key!] = [{value: null, disabled: !isNewEntry && !attr.isChangeable}, validators, asyncValidators];

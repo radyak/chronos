@@ -1,7 +1,4 @@
-import { HTTP_INTERCEPTORS } from "@angular/common/http";
 import { Route } from "@angular/router";
-import { AdminErrorInterceptor } from "./interceptors/admin-error.interceptor";
-import { AuthInterceptor } from "./interceptors/auth.interceptor";
 import { AdminConfirmService } from "./services/admin-confirm.service";
 import { AdminComponent } from './views/admin.component';
 import { SchemaComponent } from "./views/schema/schema.component";
@@ -17,17 +14,7 @@ export const adminRoutes: Route[] = [
     path: '',
     component: AdminComponent,
     providers: [
-      AdminConfirmService,
-      {
-        provide: HTTP_INTERCEPTORS,
-        useClass: AdminErrorInterceptor,
-        multi: true
-      },
-      {
-        provide: HTTP_INTERCEPTORS,
-        useClass: AuthInterceptor,
-        multi: true
-      }
+      AdminConfirmService
     ],
     data: {
       breadCrumb: 'Administration'
