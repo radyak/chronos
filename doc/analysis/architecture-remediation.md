@@ -103,7 +103,8 @@ Frontend
   `AuthInterceptor` deleted. `withInterceptorsFromDi()` stays, because the token interceptor of `OAuthModule` needs it.
 - [x] [C-22] Small UI defects: `setDisabledState`, negative `valueRange` limits (`parseValueRange`), backend errors on
   all
-  entry inputs, arrowheads, navbar user name, `start:mock` (proxies `/api` to the local gateway). The repeated
+  entry inputs, arrowheads, navbar user name. `start:mock` is removed with its auth mock: compose
+  runs the dev server with reload and a mock OAuth server. The repeated
   `allTypes()` requests remain for the schema store in section 6.
 
 ## 3. SDS and the shared schema model

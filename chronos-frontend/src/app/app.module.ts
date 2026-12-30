@@ -6,12 +6,9 @@ import {AppComponent} from './app.component';
 import {BrowserAnimationsModule} from "@angular/platform-browser/animations";
 import {NavbarComponent} from "./common/components/navbar/navbar.component";
 import {FooterComponent} from "./common/components/footer/footer.component";
-import {OAuthModule, OAuthService} from "angular-oauth2-oidc";
+import {OAuthModule} from "angular-oauth2-oidc";
 import { provideHttpClient, withInterceptors, withInterceptorsFromDi } from "@angular/common/http";
 import {WebAppConfigService} from "./general/webconfig/web-app-config.service";
-import {environment} from "../environments/environment";
-import { AuthService } from './general/security/auth.service';
-import { AuthServiceMock } from './general/security/auth.service.mock';
 import { httpErrorInterceptor } from './core/api/http-error.interceptor';
 import { NotificationsComponent } from './common/components/notifications/notifications.component';
 
@@ -37,15 +34,6 @@ import { NotificationsComponent } from './common/components/notifications/notifi
         NotificationsComponent
     ],
     providers: [
-        {
-            provide: AuthService,
-            useFactory: () => {
-                if (environment.authMode === 'mock') {
-                    return new AuthServiceMock();
-                }
-                return new AuthService(inject(OAuthService), inject(WebAppConfigService));
-            }
-        },
         provideAppInitializer(() => {
         const initializerFn = ((webAppConfigService: WebAppConfigService) => {
                 return () => {

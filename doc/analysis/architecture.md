@@ -147,7 +147,7 @@ Suggested order: security quick fixes (S-1, S-2, S-3, S-6) → data-integrity fi
   → One shared, parameterised filter chain in commons-security (`permitAll`, CSRF off, admin path prefix from config); dev-auth mock emits all roles.
 - **[X-5] 🟠 Frontend: mixed bootstrap and API styles.** NgModule root (`main.ts:9` `bootstrapModule`, `app.component.ts:9` `standalone:false`, `app-routing.module.ts`, `dev.module.ts`) vs standalone elsewhere; constructor DI vs `inject()`; `@Input/@Output` vs `input()/output()`; RxJS `ReplaySubject` in `AuthService` vs signals elsewhere; deprecated `BrowserAnimationsModule` (unused), `.toPromise()`.
   → `bootstrapApplication` + `provideRouter/provideHttpClient(withInterceptors)`; standardise on `inject()`/signal inputs; enforce with `@angular-eslint` (no ESLint configured today).
-- **[X-6] 🟠 Frontend feature loading.** Admin area is eagerly imported (`fe/app-routing.module.ts:12-20`, `loadChildren` commented out), pulling the whole FontAwesome solid pack (`admin-icons.service.ts:26-27`, reading private `(faLib as any).definitions`) into the anonymous bundle; dev showcase chunk (3.8k lines + `ngx-colors`) is still built into prod `dist` (runtime `isDevMode()` check); `AuthServiceMock` statically imported into prod. → Lazy `loadChildren` + `canMatch`; dev routes and auth mock via environment file replacement behind an abstract `AuthPort`.
+- **[X-6] 🟠 Frontend feature loading.** Admin area is eagerly imported (`fe/app-routing.module.ts:12-20`, `loadChildren` commented out), pulling the whole FontAwesome solid pack (`admin-icons.service.ts:26-27`, reading private `(faLib as any).definitions`) into the anonymous bundle; dev showcase chunk (3.8k lines + `ngx-colors`) is still built into prod `dist` (runtime `isDevMode()` check); `AuthServiceMock` statically imported into prod **(resolved:** removed**)**. → Lazy `loadChildren` + `canMatch`; dev routes and auth mock via environment file replacement behind an abstract `AuthPort`.
 - **[X-7] 🟠 Frontend: no design-system primitives yet (phase-4 goal).**
   - label + input + `invalid-feedback` markup repeated ~15×
   - `isInvalid/errors/hasBackendError/getBackendErrorsSection` duplicated verbatim in 4 components (`edit-type.ts:291-327`, `edit-attribute-dialog.ts:132-171`, `edit-relation-offcanvas.ts:87-175`, `dynamic-input.ts:41-56`)
@@ -222,7 +222,7 @@ Suggested order: security quick fixes (S-1, S-2, S-3, S-6) → data-integrity fi
   - `userName$() | async` re-subscribes on every CD cycle (`navbar.component.html:55`)
   - each `allTypes()` call creates a new `rxResource`, refetching `/api/schema` per `TypeSelect`, and a second uninvalidated "cache" exists (`admin-schema.service.ts:28-41`); use a single `SchemaStore` with `reload()`
   - arrowhead markers never render (`network-graph.component.ts`: `url(#arrow)` vs `arrow-<type>`)
-  - `start:mock` script references a non-existent serve configuration
+  - `start:mock` script references a non-existent serve configuration **(resolved:** script and auth mock removed**)**
 
 ---
 
@@ -350,7 +350,7 @@ Suggested order: security quick fixes (S-1, S-2, S-3, S-6) → data-integrity fi
   - `doc/issues.md` covers H2 `LocalDate`
   - `doc/structure.md` and `release-notes.md` are empty
   - the SDS README references a non-existent `docker-compose.dev.yaml`/`chronos-sds`
-  - `proxy.conf.json` targets `chronos-sds`/`chronos-hds:8080` **(resolved:** targets the local gateway**)**
+  - `proxy.conf.json` targets `chronos-sds`/`chronos-hds:8080` **(resolved:** removed**)**
 
   → Per-service env-var tables generated from `application.properties`; delete or fill stubs.
 - **[DOC-3] 🟢 Architecture decisions are scattered.** Decisions currently live in `CLAUDE.md`, phase notes and READMEs. → Introduce lightweight ADRs (`doc/adr/NNNN-*.md`) for e.g. additive-only evolution enforcement, attribute-type SPI, shared domain model vs. internal models, OpenAPI codegen, per-service roles, EDTF storage normalisation.

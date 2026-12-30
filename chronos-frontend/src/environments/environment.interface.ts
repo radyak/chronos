@@ -1,3 +1,3 @@
 export interface Environment {
-  authMode: 'prod' | 'dev' | 'mock'
+  authMode: 'prod' | 'dev'
 }

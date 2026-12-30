@@ -53,7 +53,7 @@ Key flows:
 
 ### Frontend structure
 
-Angular 21 (NgModule-based root, standalone components elsewhere), Bootstrap 5 + Bootswatch "minty" theme in `src/app/theme`, D3 for the network graph, `angular-oauth2-oidc` for auth. Layout: `common/` (reusable components, models, utils), `general/` (security, web config bootstrapped via `provideAppInitializer`), `modules/public|admin|dev`. The `dev` route (theme showcase) and the `mock` auth mode exist only in dev builds. There is **no design system or UI kit yet** — establishing one is an explicit phase 4 goal, so new UI should consolidate on the theme variables rather than add ad-hoc CSS.
+Angular 21 (NgModule-based root, standalone components elsewhere), Bootstrap 5 + Bootswatch "minty" theme in `src/app/theme`, D3 for the network graph, `angular-oauth2-oidc` for auth. Layout: `common/` (reusable components, models, utils), `general/` (security, web config bootstrapped via `provideAppInitializer`), `modules/public|admin|dev`. The `dev` route (theme showcase) exists only in dev builds. There is **no design system or UI kit yet** — establishing one is an explicit phase 4 goal, so new UI should consolidate on the theme variables rather than add ad-hoc CSS.
 
 ## Commands
 
@@ -74,7 +74,6 @@ Frontend (`chronos-frontend/`, Node 24 per CI):
 npm ci
 npm run build            # production build into dist/chronos-frontend
 npm run start:dev        # dev server, dev auth mode
-npm run start:mock       # mocked auth; proxies /api to the local gateway
 npm test                 # Vitest via @angular/build:unit-test (watch mode; CI: npm test -- --watch=false)
 ```
 

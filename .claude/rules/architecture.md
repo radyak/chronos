@@ -205,7 +205,7 @@ src/app/
   interceptors registered in the root `provideHttpClient(withInterceptors(…))` [X-5, C-12].
 - **UI**: build on `common/ui` primitives and theme tokens (CSS custom properties); no hard-coded colours or repeated
   label/input/feedback markup [X-7]. Interactive elements are keyboard-accessible and labelled [M-5].
-- **Dev/mock code** (showcase, auth mock) is excluded from production bundles via environment file replacement, not
+- **Dev/mock code** (e.g. the showcase) is excluded from production bundles via environment file replacement, not
   runtime `isDevMode()` checks [X-6].
 - Async UI flows return typed results (`'deleted' | 'cancelled'`), never `undefined` [C-11].
 

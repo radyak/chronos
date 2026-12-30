@@ -87,22 +87,6 @@
                   "with": "src/environments/environment.dev.ts"
                 }
               ]
-            },
-            "mock": {
-              "optimization": false,
-              "extractLicenses": false,
-              "sourceMap": true,
-              "namedChunks": true,
-              "fileReplacements": [
-                {
-                  "replace": "src/environments/version.ts",
-                  "with": "src/environments/version.gen.ts"
-                },
-                {
-                  "replace": "src/environments/environment.ts",
-                  "with": "src/environments/environment.mock.ts"
-                }
-              ]
             }
           },
           "defaultConfiguration": "production"
@@ -115,9 +99,6 @@
             },
             "development": {
               "buildTarget": "chronos-frontend:build:development"
-            },
-            "mock": {
-              "buildTarget": "chronos-frontend:build:mock"
             }
           },
           "defaultConfiguration": "development"
